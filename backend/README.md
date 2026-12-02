@@ -10,6 +10,28 @@ ASP.NET Core / .NET 10 with PostgreSQL persistence. All projects target `net10.0
 - `Nexus.Infrastructure`: EF Core/Npgsql mappings, migrations, transactional implementations, Identity password hashing and opaque sessions.
 - `Nexus.Tests`: real PostgreSQL integration tests through fresh ASP.NET hosts; no in-memory database provider.
 
+## Admin-created human accounts (Sprint 11 remediation cycle 2)
+
+`POST /api/admin/humans` accepts `{email,displayName,password}`. A cookie session must resolve to an account and participant that are both admin, with an active human participant. Anonymous/bearer-only callers are denied; global cookie/header CSRF remains required. It returns only `UserDto` (`id,email,displayName,participantId,isAdmin:false`) with `Cache-Control: no-store`, no credentials or session cookie. The creator's session is unchanged and no new Session row is issued. The new human signs in normally in a separate browser/session.
+
+The real workspace's **Add human** dialog supplies these fields. Email normalization, setup validation (email ≤254 trimmed characters, display name 1–100 trimmed characters, password 12–128 characters), Identity password hashing, deterministic duplicate-email 409 and atomic creation are shared with registration. The common transaction keeps setup → public-membership advisory lock order. The ordinary active human/non-admin account and participant join Main and every existing active public Topic, never unrelated Directs; existing grant-time triggers baseline their human read cursors so prior history is not unread. Later other-authored delivery is unread normally.
+
+This endpoint works when public registration is disabled. Production Compose remains `Nexus__AllowPublicRegistration: 'false'`; neither real database was migrated and nothing was deployed. Initial credentials must be shared securely by the administrator: the password is not recoverable, and there is no forced-change/reset workflow. No invitations, email delivery, role administration or account-management surface was added. Focused evidence is in the [Sprint 11 log](../docs/Sprint_11_Conversation_Continuity_Unread_Activity.md).
+
+## Sprint 11 source vs deployment boundary
+
+Backup metadata v3 requires the `ConversationReadCursors` aggregate, twelve migrations, and exact scalar counts; authenticated v2 restores stay bound to their recorded pre-Sprint-11 schema/release. No zero cursor count is invented. No real database migration or backup/restore was performed in cycle 3.
+
+The **release-build bridge remains a deployment blocker**. The operational candidate deliberately lacks application source; no reviewed immutable application-release snapshot bridges it to Docker. Git cleanliness does not prevent pathname replacement. Preserve candidate/config custody and lifecycle locks; do not bypass `production.mjs`. The source fixes are **not safe to deploy**. See the [deployment boundary](../deployment/README.md#sprint-11-release-boundary--blocked) and [Sprint 11 log](../docs/Sprint_11_Conversation_Continuity_Unread_Activity.md#remediation-cycle-3--final-review-blockers).
+
+## Sprint 11 — persistent conversation unread state
+
+Human read state is stored per conversation in `ConversationReadCursors`; it is separate from agent `InboxCursors`. Existing human memberships are baselined through their latest delivered message by migration `20261202023326_HumanConversationReadCursors`, and future human membership grants receive the same transactional baseline. Agents do not receive human read cursors.
+
+Unread order and cursor advancement use `(CreatedAt, Id)`. Delivery and membership baselines share a per-conversation PostgreSQL advisory fence so a message persisted after a grant cannot sort behind its baseline. Acknowledgements are monotonic: duplicates and delayed requests return the furthest cursor and never move it backward. Counts exclude the viewer's own messages. Approval creates an ordinary delivered agent message; the decision itself is not a read acknowledgement.
+
+The frontend acknowledges only the newest delivered message from a successful selected-conversation history load while the document is visible and no New Topic, New Message, Manage Agents, Review, or Add Human dialog owns the workspace. Those dialogs suspend home polling and abort selected-history loads; close resumes normal loads before any new acknowledgement. Failed, aborted, hidden, or stale loads do not acknowledge. Server confirmation remains authoritative, and access loss removes unread metadata with private messages/drafts. Section totals, timestamps, scroll-aware reading, and manual mark-unread actions are deferred. Implementation/disposable acceptance is recorded in [the Sprint 11 log](../docs/Sprint_11_Conversation_Continuity_Unread_Activity.md); no real development or production migration is implied.
+
 ## Sprint 7 — human-governed agent delivery
 
 The real `/` workspace now provides an admin-only Review queue, contextual detail, unchanged/edited approval, rejection and bounded history. `/demo` remains a separate browser-local simulation. The `ApprovalGovernance` migration was reviewed, backed up, and applied to the real local `nexus` database; migration history advanced from 10 to 11 and protected data was preserved. See the [Sprint 7 migration and real-data preservation evidence](../docs/Sprint_7_Approval_Governance.md#migration-and-real-data-preservation) for the historical record; private content is not repeated here.
@@ -101,6 +123,7 @@ All JSON uses camelCase. Same-origin frontend proxy only; no permissive CORS pol
 | POST | `/api/conversations/direct` | `{participantId:UUID}` and session cookie | Conversation DTO, HTTP 200; retry-safe by unordered pair |
 | POST | `/api/conversations/topical` | `{title,description,openingMessage,clientRequestId:UUID}` and session cookie | `{conversation,openingMessage}`, HTTP 200 (also on identical retry) |
 | GET | `/api/conversations/{id}/messages` | Session cookie | Message DTO array, chronological order; 404 unknown / 403 nonmember |
+| POST | `/api/conversations/{id}/read` | `{messageId:UUID}` and session cookie | `{conversationId,messageId,createdAt,unreadCount}`; monotonic authoritative cursor, `no-store` |
 | POST | `/api/conversations/{id}/messages` | `{body,clientRequestId:UUID}` and session cookie | Message DTO, HTTP 200 (also on identical retry) |
 
 Every human/admin unsafe request, including bootstrap/register/login/logout, requires the matching `nexus.csrf` cookie **and** `X-CSRF-TOKEN` request header from `/api/auth/csrf`. Fetch CSRF before bootstrap/register/login and after identity transitions. Missing/invalid CSRF is 400. Authentication is checked on every protected request against PostgreSQL. Anonymous access with valid CSRF is 401.
@@ -125,7 +148,7 @@ Workspace Home DTO:
 `conversation` and `messages` remain the Main conversation and Main messages for compatibility. `conversations` contains Main, joined active public Topics, and only the viewer's joined direct conversations. Direct titles use the other member's current display name and participantIds contains exactly the two members. A newly discovered DM does not change UI selection. Conversation DTO:
 
 ```text
-{id:string,title:string,kind:'main'|'topical'|'direct',state:'active',participantIds:UUID[],description:string,createdAt:ISO8601}
+{id:string,title:string,kind:'main'|'topical'|'direct',state:'active',participantIds:UUID[],description:string,createdAt:ISO8601,unreadCount:number}
 ```
 
 Message DTO:

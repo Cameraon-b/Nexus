@@ -5,6 +5,7 @@ namespace Nexus.Infrastructure;
 
 public sealed class NexusDb(DbContextOptions<NexusDb> options) : DbContext(options)
 {
+    public DbSet<ConversationReadCursor> ConversationReadCursors => Set<ConversationReadCursor>();
     public DbSet<ApprovalDecision> ApprovalDecisions => Set<ApprovalDecision>();
     public DbSet<InboxCursor> InboxCursors => Set<InboxCursor>();
     public DbSet<MessageDraft> MessageDrafts => Set<MessageDraft>();
@@ -17,6 +18,10 @@ public sealed class NexusDb(DbContextOptions<NexusDb> options) : DbContext(optio
     public DbSet<IntegrationToken> IntegrationTokens => Set<IntegrationToken>();
     protected override void OnModelCreating(ModelBuilder b)
     {
+        b.Entity<ConversationReadCursor>().HasKey(c => new { c.ConversationId, c.ParticipantId });
+        b.Entity<ConversationReadCursor>().HasOne<Membership>().WithMany().HasForeignKey(c => new { c.ConversationId, c.ParticipantId }).OnDelete(DeleteBehavior.Cascade);
+        b.Entity<Message>().HasAlternateKey(m => new { m.ConversationId, m.Id });
+        b.Entity<ConversationReadCursor>().HasOne<Message>().WithMany().HasForeignKey(c => new { c.ConversationId, c.MessageId }).HasPrincipalKey(m => new { m.ConversationId, m.Id }).OnDelete(DeleteBehavior.Restrict);
         b.Entity<ApprovalDecision>().HasIndex(d => d.DraftId).IsUnique();
         b.Entity<ApprovalDecision>().HasIndex(d => new { d.ReviewerParticipantId, d.ClientRequestId }).IsUnique();
         b.Entity<ApprovalDecision>().HasIndex(d => d.DeliveredMessageId).IsUnique();
@@ -55,6 +60,8 @@ public sealed class NexusDb(DbContextOptions<NexusDb> options) : DbContext(optio
         b.Entity<Message>().HasIndex(m => new { m.ConversationId, m.CreatedAt, m.Id });
         b.Entity<Message>().HasOne<Participant>().WithMany().HasForeignKey(m => m.AuthorId);
         b.Entity<Message>().HasOne<Conversation>().WithMany().HasForeignKey(m => m.ConversationId);
+        // Delivery order is assigned under the same database fence as grant baselines.
+        b.Entity<Message>().Property(m => m.CreatedAt).ValueGeneratedOnAdd().Metadata.SetBeforeSaveBehavior(Microsoft.EntityFrameworkCore.Metadata.PropertySaveBehavior.Ignore);
         b.Entity<Message>().Property(m => m.Body).HasMaxLength(5000);
         b.Entity<Message>().Property(m => m.State).HasMaxLength(20);
         b.Entity<Account>().HasOne<Participant>().WithOne().HasForeignKey<Account>(a => a.ParticipantId);

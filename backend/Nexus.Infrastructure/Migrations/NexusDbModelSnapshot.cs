@@ -181,6 +181,24 @@ namespace Nexus.Infrastructure.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Nexus.Domain.ConversationReadCursor", b =>
+                {
+                    b.Property<string>("ConversationId")
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<Guid>("ParticipantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("MessageId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("ConversationId", "ParticipantId");
+
+                    b.HasIndex("ConversationId", "MessageId");
+
+                    b.ToTable("ConversationReadCursors");
+                });
+
             modelBuilder.Entity("Nexus.Domain.InboxCursor", b =>
                 {
                     b.Property<Guid>("Id")
@@ -289,6 +307,7 @@ namespace Nexus.Infrastructure.Migrations
                         .HasColumnType("character varying(40)");
 
                     b.Property<DateTimeOffset>("CreatedAt")
+                        .ValueGeneratedOnAdd()
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<bool>("EditedBeforeRelease")
@@ -493,6 +512,21 @@ namespace Nexus.Infrastructure.Migrations
                         .WithMany()
                         .HasForeignKey("DirectParticipantLowId")
                         .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("Nexus.Domain.ConversationReadCursor", b =>
+                {
+                    b.HasOne("Nexus.Domain.Message", null)
+                        .WithMany()
+                        .HasForeignKey("ConversationId", "MessageId")
+                        .HasPrincipalKey("ConversationId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Nexus.Domain.Membership", null)
+                        .WithMany()
+                        .HasForeignKey("ConversationId", "ParticipantId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Nexus.Domain.InboxCursor", b =>

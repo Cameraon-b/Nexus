@@ -6,7 +6,7 @@ export const project='nexus_s10_restore_fixture';
 import {keyName,keyXml} from './data-protection.mjs';
 export const keys=packTar({[keyName]:Buffer.from(keyXml)});
 const sha='a'.repeat(40),id='sha256:'+'e'.repeat(64);
-export const metadata={commit:sha,images:{api:'nexus-api:'+sha,frontend:'nexus-frontend:'+sha,postgres:'postgres:18@sha256:979bccfde35445db618c65107d27d08c6c21339d8dc3ad4c830c6633947be0e4'},imageIds:{api:id,frontend:id,postgres:id},aggregates,keyFingerprint:keyFingerprint(keys),migrationCount:3};
+export const metadata={version:3,commit:sha,images:{api:'nexus-api:'+sha,frontend:'nexus-frontend:'+sha,postgres:'postgres:18@sha256:979bccfde35445db618c65107d27d08c6c21339d8dc3ad4c830c6633947be0e4'},imageIds:{api:id,frontend:id,postgres:id},aggregates,keyFingerprint:keyFingerprint(keys),migrationCount:12};
 export function fakeRestore({root,stage,config,mutate=(x)=>x}){
  const calls=[];let services=[],down=false;
  const containerId=s=>({postgres:'a',migrate:'b',api:'c',frontend:'d'}[s]).repeat(64);

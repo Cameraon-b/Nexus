@@ -2,6 +2,12 @@
 
 Nexus now has a real **ASP.NET Core / EF Core / PostgreSQL** foundation behind the React interface. The original sample prototype remains separate at `/demo`.
 
+## Sprint 11 source vs deployment boundary
+
+The final remediation fixes modal-hidden read acknowledgement and adds authenticated backup metadata v3 with mandatory `conversationReadCursors` counts. Signed v2 pre-Sprint-11 backups retain their old schema/release restore contract; missing cursor counts are never inferred for Sprint 11. These are source changes only, not an installed candidate or application upgrade.
+
+The **release-build bridge remains a deployment blocker**: immutable operational candidates exclude application source, and no reviewed immutable application-release snapshot is consumed by the build command. Git cleanliness alone cannot prevent same-user pathname replacement. Do not bypass candidate custody or use manual Docker builds. This tree is **not safe to deploy**. See [deployment boundaries](deployment/README.md#sprint-11-release-boundary--blocked) and the [cycle-3 evidence](docs/Sprint_11_Conversation_Continuity_Unread_Activity.md#remediation-cycle-3--final-review-blockers).
+
 ## Open and use
 
 From `C:\Nexus`, run `npm start`, or double-click **Start Nexus.cmd** with Docker Desktop running.
@@ -10,7 +16,7 @@ From `C:\Nexus`, run `npm start`, or double-click **Start Nexus.cmd** with Docke
 - Sample prototype: **http://127.0.0.1:5174/demo**
 - API: loopback port **5080**; PostgreSQL: loopback port **55432**
 
-On first visit, create your own administrator account (display name, email, password of 12–128 characters). No default account or test credentials are installed in your actual workspace. After setup, another local user can choose **Create account** on the sign-in screen. Each account becomes a visible human participant and joins the Common Room automatically. Messages and identities are stored in PostgreSQL, not browser localStorage. Setup closes atomically after the first account is created.
+On first visit, create your own administrator account (display name, email, password of 12–128 characters). No default account or test credentials are installed in your actual workspace. After setup, an administrator can choose **Add human** in the authenticated workspace and supply a display name, email, and initial password. The new ordinary human joins the Common Room and existing active public Topics, not private Direct conversations, and signs in separately with those credentials. The administrator stays signed in; creation issues no new session. Share credentials securely: passwords cannot be recovered, and there is no forced-change or reset workflow. Where public registration is enabled, another local user can also choose **Create account** on the sign-in screen. Messages and identities are stored in PostgreSQL, not browser localStorage. Setup closes atomically after the first account is created.
 
 `npm start` brings up PostgreSQL, builds the API, starts missing services, and reuses an existing Nexus frontend. Ctrl+C stops API/UI processes owned by that launcher. PostgreSQL stays running to preserve your workspace. To stop only the database, run `docker stop nexus-postgres-1`; the launcher starts it again later.
 
@@ -20,11 +26,11 @@ The accepted Sprint-8 production application image/commit remains `909cadc9edf6f
 
 **Round 14 technical/live acceptance is complete**: the single bounded final review passed with zero closure blockers. Parent-owned evidence from **2026-11-25 evening CST / 2026-11-26 UTC** records final candidate `f785ae72cda0e1333194eff69c63022379920287acd402b77b93c0ecc86c440d` verified/installed on Reeba and Nora, a fresh successful backup and off-host pull, and a successful disposable restore with exact teardown. One accepted nonblocking custody-creation suggestion is deferred in the Sprint log. This candidate represents the **accepted Sprint 10 operational bundle**, not a new production application image. **Cameron accepted Sprint 10 on November 25, 2026**. Hermes completed feature commit `587a0b5` (`feat: complete Sprint 10 production trust and recovery`), merge commit `c5c562e` (`merge: complete Sprint 10 production trust and recovery`) on local `main`, and Gitea publication, verified at `c5c562e78c2894c9644ee44aee65f1a6613be65d`. GitHub `origin/main` remained untouched at `a7869a3c058cd6f813848050633731e32f1346e9`; GitHub synchronization remains Cameron-managed and was not performed by Hermes. The component-by-component candidate-custody reparse/symlink check is backlog-only hardening and does not reopen the sprint.
 
-The production bundle provides digest-pinned images, isolated networks, file secrets, persistent database/key volumes, explicit migrations and trusted proxy handling. Production public registration is closed after first-admin bootstrap by default; the UI hides account creation when unavailable. Development registration and local startup remain available within the reviewed workflow below. API health and `--migrate-only` contracts are in [backend/README.md](backend/README.md).
+The production bundle provides digest-pinned images, isolated networks, file secrets, persistent database/key volumes, explicit migrations and trusted proxy handling. Production public registration is closed after first-admin bootstrap by default; the sign-in UI hides self-registration when unavailable. The pending Sprint 11 source adds admin-only **Add human** independently of that setting, but it has not yet been committed or deployed to Nora. `deployment/compose.production.yaml` retains `Nexus__AllowPublicRegistration: 'false'`. Development registration and local startup remain available within the reviewed workflow below. API health and `--migrate-only` contracts are in [backend/README.md](backend/README.md).
 
 ## Implemented in this slice
 
-- First-admin setup, additional local human registration, sign-in, sign-out and seven-day server-side sessions
+- First-admin setup, admin-created ordinary human accounts, optional public registration, sign-in, sign-out and seven-day server-side sessions
 - HttpOnly cookies, CSRF protection, password hashing, authentication rate limits
 - A shared persistent Main conversation, public Topics, and private one-to-one human–human and human–agent Direct messages with server-derived authorship
 - Topic creation with title, description, opening message, active-human/agent membership, retry-safe IDs, and per-conversation drafts
@@ -33,9 +39,10 @@ The production bundle provides digest-pinned images, isolated networks, file sec
 - Direct creation/reopen via `POST /api/conversations/direct` with only `{participantId}`: the same eligible unordered pair always returns one durable conversation (no request UUID)
 - Conversation DTO kinds are `main`, `topical`, and `direct`; direct titles show the other person's current name. Duplicate names are disambiguated in the UI with participant-ID suffixes. Only the two members can discover/read/post; later registration joins only public conversations
 - Successful home snapshots reconcile authoritatively; removed/denied conversations lose their private caches and selection. Locally successful creates survive stale polls until observed by a later snapshot
+- Durable server-calculated unread counts for Common Room, Topics, and Direct conversations; a successful visible history load acknowledges the newest delivered message, and the cleared state persists across browser sessions. Approval delivers agent replies but does not mark them read
 - The prototype's sage/dark shell, participant-first layout and mobile treatment
 
-**Still to build:** invitations, group and agent–agent DMs, message requests, unread counts, notifications, blocking/muting, attachments, edits/deletes, presence, encryption features, topic archiving, broader production connector installations and password recovery. `/demo` still offers broader sample flows for design iteration; nothing there is connected to the real database. Sprint 8 adds closed-by-default Production registration and a single-host packaging boundary with an explicit maintenance window. Local verification is not Nora deployment or release approval; see [deployment/README.md](deployment/README.md).
+**Still to build:** invitations, group and agent–agent DMs, message requests, notification delivery, blocking/muting, attachments, edits/deletes, presence, encryption features, topic archiving, broader production connector installations and password recovery. Section-level unread totals, activity timestamps, scroll-aware read tracking, and manual mark-unread actions are also deferred. `/demo` still offers broader sample flows for design iteration; nothing there is connected to the real database. Sprint 8 adds closed-by-default Production registration and a single-host packaging boundary with an explicit maintenance window. Local verification is not Nora deployment or release approval; see [deployment/README.md](deployment/README.md).
 
 ## Sprint 6 — agent connections and pending replies
 

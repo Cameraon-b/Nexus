@@ -10,10 +10,10 @@ import * as envelope from './production-envelope.mjs';
 import {metadata} from './production-envelope.test.mjs';
 import {hash,packTar,keyFingerprint} from './production-recovery.mjs';
 import {keyXml,keyName} from './fixtures/data-protection.mjs';
-test('review: all eleven durable EF sets are mandatory and new counts participate in comparison',()=>{
+test('review: all twelve durable EF sets are mandatory and new counts participate in comparison',()=>{
  assert.equal(aggregateTables.memberships,'Memberships');assert.equal(aggregateTables.inboxCursors,'InboxCursors');
- assert.equal(Object.keys(aggregateTables).length,11);assert.equal(aggregateSql.split(';').length,2);
- for(const key of ['memberships','inboxCursors']){const missing={...aggregates};delete missing[key];assert.throws(()=>validateAggregates(missing));assert.equal(sameAggregates(aggregates,{...aggregates,[key]:aggregates[key]+1}),false);}
+ assert.equal(Object.keys(aggregateTables).length,12);assert.equal(aggregateSql.split(';').length,2);
+ for(const key of ['memberships','inboxCursors','conversationReadCursors']){const missing={...aggregates};delete missing[key];assert.throws(()=>validateAggregates(missing));assert.equal(sameAggregates(aggregates,{...aggregates,[key]:aggregates[key]+1}),false);}
 });
 test('review: Data Protection XML must be structurally recoverable, bounded and match its GUID',()=>{
  const fingerprint=(text,name=keyName)=>keyFingerprint(packTar({[name]:Buffer.from(text)}));assert.match(fingerprint(keyXml),/^[a-f0-9]{64}$/);

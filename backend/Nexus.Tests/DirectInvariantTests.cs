@@ -46,7 +46,16 @@ public class DirectInvariantTests
             _ => $"UPDATE \"Participants\" SET \"Kind\"='service' WHERE \"Id\"='{B}'"
         };
         var error = await Assert.ThrowsAsync<PostgresException>(() => Exec(db, "BEGIN;" + sql + "; COMMIT;"));
-        Assert.Equal(PostgresErrorCodes.CheckViolation, error.SqlState);
+        var expected = mutation switch
+        {
+            // Human read cursors deliberately reference the membership row. PostgreSQL
+            // therefore rejects key rewrites/truncation before the deferred direct-pair
+            // constraint gets a chance to report its historical check-violation code.
+            "nonpair" => PostgresErrorCodes.ForeignKeyViolation,
+            "truncate" => PostgresErrorCodes.FeatureNotSupported,
+            _ => PostgresErrorCodes.CheckViolation
+        };
+        Assert.Equal(expected, error.SqlState);
     }
 
     [Fact]

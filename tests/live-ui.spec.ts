@@ -16,6 +16,7 @@ test('messages persist through reload, retry with one request identity, and poll
   const path=new URL(route.request().url()).pathname;
   if(path.endsWith('/status'))return route.fulfill({json:{requiresBootstrap:false,registrationAvailable:false}});
   if(path.endsWith('/csrf'))return route.fulfill({json:{token:'fixture-token'}});
+  if(path.endsWith('/read'))return route.fulfill({json:{conversationId:'main',messageId:route.request().postDataJSON().messageId,unreadCount:0}});
   if(path.endsWith('/me'))return route.fulfill({status:expired?401:200,json:expired?{title:'Session ended'}:user});
   if(path.endsWith('/home')){
    if(expired)return route.fulfill({status:401,json:{title:'Session ended'}});
@@ -352,6 +353,7 @@ test('topics validate, retry one creation identity, select the opening message, 
   if(path.endsWith('/status'))return route.fulfill({json:{requiresBootstrap:false,registrationAvailable:false}});
   if(path.endsWith('/me'))return route.fulfill({json:user});
   if(path.endsWith('/csrf'))return route.fulfill({json:{token:'topic-token'}});
+  if(path.endsWith('/read'))return route.fulfill({json:{conversationId:decodeURIComponent(path.split('/')[3]),messageId:request.postDataJSON().messageId,unreadCount:0}});
   if(path.endsWith('/workspace/home'))return route.fulfill({json:{participants:[person],conversation:main,conversations:[main,existing,...(creationIds.length>1?[created]:[])],messages:histories.main}});
   if(path.endsWith('/conversations/topical')&&request.method()==='POST'){
    const body=request.postDataJSON();creationIds.push(body.clientRequestId);

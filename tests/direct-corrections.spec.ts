@@ -9,6 +9,8 @@ async function setup(page:Page,{home,history,post,duplicates=false,directory=peo
   if(path.endsWith('/status'))return route.fulfill({json:{requiresBootstrap:false,registrationAvailable:false}});
   if(path.endsWith('/me'))return route.fulfill({json:{id:'account',participantId:'self',displayName:'Alice',email:'a@example.test',isAdmin:true}});
   if(path.endsWith('/csrf'))return route.fulfill({json:{token:'test'}});
+  if(path.endsWith('/read'))return route.fulfill({json:{conversationId:path.split('/')[3],messageId:route.request().postDataJSON().messageId,unreadCount:0}});
+  if(path==='/api/conversations/main/messages')return route.fulfill({json:[]});
   if(path.endsWith('/home'))return route.fulfill({json:{participants:duplicates?directory:directory.filter(p=>p.id!==people[2].id),conversation:main,messages:[],conversations:await home()}});
   if(route.request().method()==='POST')return route.fulfill({json:await post?.(route.request().postDataJSON())??dm});
   const status=history?.()??200;

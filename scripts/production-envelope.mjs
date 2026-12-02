@@ -12,9 +12,9 @@ export function artifactNames(created){
 export function validateMetadata(m,project){
  exactKeys(m,['version','created','project','commit','images','imageIds','services','migrationCount','inventory','keyFingerprint','aggregates','recipientFingerprint']);
  validateRecipientFingerprint(m.recipientFingerprint);
- validateAggregates(m.aggregates);
+ validateAggregates(m.aggregates,m.version);
  if(m.migrationCount!==m.aggregates.migrations)fail();
- if(m.version!==2||m.project!==project||!/^nexus_(prod|s8)_[a-z0-9_]+$/.test(m.project)||!/^[a-f0-9]{40}$/.test(m.commit)||!/^[a-f0-9]{64}$/.test(m.keyFingerprint))fail();
+ if(![2,3].includes(m.version)||m.project!==project||!/^nexus_(prod|s8)_[a-z0-9_]+$/.test(m.project)||!/^[a-f0-9]{40}$/.test(m.commit)||!/^[a-f0-9]{64}$/.test(m.keyFingerprint))fail();
  artifactNames(m.created);exactKeys(m.images,['api','frontend','postgres']);exactKeys(m.imageIds,['api','frontend','postgres']);
  if(Object.values(m.imageIds).some(id=>typeof id!=='string'||!/^sha256:[a-f0-9]{64}$/.test(id)))fail();
  if(m.images.api!=='nexus-api:'+m.commit||m.images.frontend!=='nexus-frontend:'+m.commit||m.images.postgres!=='postgres:18@sha256:979bccfde35445db618c65107d27d08c6c21339d8dc3ad4c830c6633947be0e4')fail();

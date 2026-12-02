@@ -144,7 +144,7 @@ export function backup({project,env,root,config,backupConfig,run=execute,now=()=
    catch{const error=Error('Backup refused: exact application restart or health audit failed; restore availability using the reviewed exact-project procedure.');error.code='NEXUS_BACKUP_AVAILABILITY';throw error;}
   }
   unchanged();
-  const metadata=validateMetadata({version:2,recipientFingerprint,aggregates,created:nowFromName(n.artifact),project,commit,imageIds,images:{api:c.services.api.image,frontend:c.services.frontend.image,postgres:c.services.postgres.image},services:['api','frontend','migrate','postgres'],migrationCount:aggregates.migrations,keyFingerprint:fingerprint,inventory:Object.fromEntries(Object.entries(files).map(([name,data])=>[name,hash(data)]))},project);
+  const metadata=validateMetadata({version:3,recipientFingerprint,aggregates,created:nowFromName(n.artifact),project,commit,imageIds,images:{api:c.services.api.image,frontend:c.services.frontend.image,postgres:c.services.postgres.image},services:['api','frontend','migrate','postgres'],migrationCount:aggregates.migrations,keyFingerprint:fingerprint,inventory:Object.fromEntries(Object.entries(files).map(([name,data])=>[name,hash(data)]))},project);
   files['metadata.json']=Buffer.from(JSON.stringify(metadata));
   files['manifest.json']=Buffer.from(JSON.stringify(Object.fromEntries(Object.entries(files).map(([name,data])=>[name,hash(data)]))));
   if(Object.values(files).reduce((sum,b)=>sum+512+Math.ceil(b.length/512)*512,1024)>maxArchiveBytes)fail();
