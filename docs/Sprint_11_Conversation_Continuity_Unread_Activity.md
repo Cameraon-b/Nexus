@@ -2,9 +2,9 @@
 
 **Date:** December 1, 2026 (CST)
 
-**Repository state:** `sprint-11-conversation-unread-state` based on `c2093254ac520390a5a0f7ac32daf57150f56251`
+**Repository state:** feature commit `d5cadeedd7b030273ca6c40b97cfb9593dc5a382` on `sprint-11-conversation-unread-state`, based on `c2093254ac520390a5a0f7ac32daf57150f56251`
 
-**Status:** Source/disposable evidence recorded below; cycle 4 corrects authenticated schema identity and modal response races, but the release-build bridge remains a deployment blocker. Not safe to deploy. Commit, merge, real-database migration, deployment, and publication remain pending.
+**Status:** Source/disposable evidence and independent source acceptance are recorded below. Cycle 4 corrected authenticated schema identity and modal response races. The source is committed on the feature branch, but the release-build bridge remains a deployment blocker. Not safe to deploy. Merge, real-database migration, Nora deployment, and main-branch publication remain pending.
 
 ## Goal and delivered scope
 
@@ -357,4 +357,4 @@ Documentation RED: `node --test scripts/production-sprint11-docs.test.mjs` — *
 
 Cycle-4 files: `src/PersistentWorkspace.tsx`, `tests/unread-ui.spec.ts`, `scripts/production-aggregates.mjs`, `scripts/production-restore.mjs`, `scripts/production-backup.test.mjs`, `scripts/production-restore.test.mjs`, `scripts/production-sprint11-transition.test.mjs`, `scripts/production-sprint11-docs.test.mjs`, `scripts/fixtures/recovery.mjs`, new `scripts/fixtures/sprint11-identity.mjs`, `deployment/README.md`, and this log. Other pre-existing modified/untracked files were preserved.
 
-The two authorized source findings are resolved and source is suitable to commit/review; no commit was made. Nora remains unsafe to deploy because the separately documented release-build bridge is unresolved. Repository evidence does not constitute independent acceptance or live verification.
+The two authorized source findings are resolved. Independent acceptance found no blocker, significant, minor, or optional source finding in the final acknowledgement correction; the source was committed as `d5cadeedd7b030273ca6c40b97cfb9593dc5a382`. Nora remains unsafe to deploy because the separately documented release-build bridge is unresolved. No merge, main-branch publication, real migration, image build, or deployment is implied.
