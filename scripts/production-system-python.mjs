@@ -1,16 +1,37 @@
 // Fixed Linux system contract. No argv/env/config interpreter selection.
-import {lstatSync,realpathSync} from 'node:fs';
-import {isAbsolute,resolve} from 'node:path';
+import {lstatSync,realpathSync,readlinkSync} from 'node:fs';
+import {isAbsolute,resolve,posix} from 'node:path';
 import {spawnSync} from 'node:child_process';
 const interpreter='/usr/bin/python3';
 const fail=()=>{throw Error('System interpreter refused');};
 // Direct metadata-only unit seam; the executable path is never injectable.
-export function validateSystemPython({stat=lstatSync,realpath=realpathSync}={}){
+export function validateSystemPython({stat=lstatSync,realpath=realpathSync,readlink=readlinkSync}={}){
  try{
-  const s=stat(interpreter);
-  if(!isAbsolute(interpreter)||realpath(interpreter)!==interpreter||!s.isFile()||s.isSymbolicLink()||s.uid!==0||(s.mode&0o7022)!==0||(s.mode&0o111)!==0o111)fail();
-  // The fixed path cannot be redirected through writable/symlinked ancestry.
-  for(const p of ['/','/usr','/usr/bin']){const a=stat(p);if(realpath(p)!==p||!a.isDirectory()||a.isSymbolicLink()||a.uid!==0||(a.mode&0o7022))fail();}
+  // Use Linux path semantics even for metadata-only tests on other platforms.
+  const ancestry=path=>{
+   for(let p=posix.dirname(path);;p=posix.dirname(p)){
+    const a=stat(p);
+    if(realpath(p)!==p||!a.isDirectory()||a.isSymbolicLink()||a.uid!==0||(a.mode&0o7022))fail();
+    if(p==='/')break;
+   }
+  };
+  ancestry(interpreter);
+  const s=stat(interpreter),target=realpath(interpreter);
+  if(!posix.isAbsolute(target)||posix.normalize(target)!==target||realpath(target)!==target)fail();
+  if(s.isSymbolicLink()){
+   if(s.uid!==0)fail();
+   // Accept a direct distro link (including python3.14), not hidden link chains.
+   const link=readlink(interpreter);
+   if(!link)fail();
+   if(posix.isAbsolute(link)){
+    if(posix.normalize(link)!==link||link!==target)fail();
+   }else{
+    if(link==='.'||link==='..'||link.includes('/')||posix.join(posix.dirname(interpreter),link)!==target)fail();
+   }
+  }else if(target!==interpreter)fail();
+  const t=stat(target);
+  if(!t.isFile()||t.isSymbolicLink()||t.uid!==0||(t.mode&0o7022)!==0||(t.mode&0o111)!==0o111)fail();
+  ancestry(target);
   return interpreter;
  }catch{fail();}
 }

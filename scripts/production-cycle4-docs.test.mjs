@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 test('cycle4 runbook specifies enforced interpreter, receipt custody, exact namespace and retirement gates',()=>{
  const doc=readFileSync('deployment/release-bridge-procedure.md','utf8');
- for(const phrase of ['/usr/bin/python3','canonical regular file','no symlink','0700','0500','0400','POSIX ACL','protected ACL','exact production native namespace','primary retirement','secondary cleanup','receipt-test-preload.mjs'])assert.ok(doc.includes(phrase),phrase);
+ for(const phrase of ['/usr/bin/python3','root-owned fixed symlink','absolute canonical regular file','every resolved target ancestor','symlink chains refuse','blocked pending rerun of native Linux/real Docker isolated acceptance','no symlink','0700','0500','0400','POSIX ACL','protected ACL','exact production native namespace','primary retirement','secondary cleanup','receipt-test-preload.mjs'])assert.ok(doc.includes(phrase),phrase);
  assert.match(doc,/source independent review/);assert.match(doc,/native Linux\/real Docker isolated acceptance/);
 });
 test('acceptance correction documents atomic releases, closed six-file bootstrap, and committed source versus uncommitted bridge',()=>{
@@ -14,4 +14,7 @@ test('acceptance correction documents atomic releases, closed six-file bootstrap
  const sprint=readFileSync('docs/Sprint_11_Conversation_Continuity_Unread_Activity.md','utf8'),matrix=sprint.split('## Runtime-state matrix')[1].split('## How')[0];
  for(const text of ['d5cadeedd7b030273ca6c40b97cfb9593dc5a382','b0f623d6c090441a934c104f5b7031f77a71ef1b','uncommitted','909cadc9edf6ff8484b8859b0f17ac9b0184a1c0','native Linux/real Docker'])assert.ok(matrix.includes(text),text);
  assert.doesNotMatch(matrix,/No Sprint 11 commit|Present only on the uncommitted feature/);
+ for(const text of ['root-owned fixed symlink','spawning still uses exactly `/usr/bin/python3`','blocked pending rerun of native Linux/real Docker isolated acceptance'])assert.ok(sprint.includes(text),text);
+ assert.doesNotMatch(sprint,/A normal distribution symlink intentionally refuses/);
+ assert.doesNotMatch(doc,/deliberately stricter than a distribution's usual symlink/);
 });
