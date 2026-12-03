@@ -27,11 +27,27 @@ try:
  source=openbound(x['source'])
  before=os.stat(x['id'],dir_fd=source,follow_symlinks=False)
  assert ident(before)==expected(x['stage']) and stat.S_ISDIR(before.st_mode)
+ assert stat.S_IMODE(before.st_mode)==0o500
+ obj=os.open(x['id'],os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW,dir_fd=source); held.append(obj)
+ assert ident(os.fstat(obj))==ident(before)
  lib=ctypes.CDLL(None,use_errno=True)
- assert lib.renameat2(source,os.fsencode(x['id']),target,os.fsencode(x['id']),1)==0
- after=os.stat(x['id'],dir_fd=target,follow_symlinks=False)
- assert ident(after)==ident(before)
+ # Cross-parent directory rename changes '..' and requires owner write on Linux.
+ # Restore the same inode even on rename failure; restoration uncertainty refuses.
+ try:
+  os.fchmod(obj,0o700)
+  assert ident(os.stat(x['id'],dir_fd=source,follow_symlinks=False))==ident(os.fstat(obj))
+  if lib.renameat2(source,os.fsencode(x['id']),target,os.fsencode(x['id']),1)!=0:
+   error=ctypes.get_errno()
+   raise OSError(error,os.strerror(error))
+ finally:
+  os.fchmod(obj,0o500)
+  assert ident(os.fstat(obj))==ident(before)
+ os.fsync(obj)
+ os.fsync(source)
  os.fsync(target)
+ after=os.stat(x['id'],dir_fd=target,follow_symlinks=False)
+ assert ident(after)==ident(before)==ident(os.fstat(obj))
+ assert ident(os.stat(os.path.join(x['binding'][-1]['path'],x['id']),follow_symlinks=False))==ident(before)
  for b in x['binding']+[x['source']]:
   assert ident(os.stat(b['path'],follow_symlinks=False))==expected(b)
 finally:

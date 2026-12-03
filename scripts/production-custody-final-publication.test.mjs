@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync,writeFileSync,mkdirSync,mkdtempSync,readdirSync,renameSync,lstatSync,existsSync} from 'node:fs';
+import {readFileSync,writeFileSync,mkdirSync,mkdtempSync,readdirSync,renameSync,lstatSync,existsSync,chmodSync} from 'node:fs';
 import {join,resolve,dirname} from 'node:path';
 import {spawn,spawnSync} from 'node:child_process';
 import {once} from 'node:events';
@@ -14,7 +14,7 @@ const parent=resolve('.local/custody-final-publication');
 const id='a'.repeat(64);
 function zero(){mkdirSync(parent,{recursive:true});assert.deepEqual(readdirSync(parent),[]);}
 test.before(zero);test.after(zero);
-function fixture(){const base=mkdtempSync(join(parent,'owned-')),ancestor=join(base,'ancestor'),custody=join(ancestor,'custody'),wrapper=join(ancestor,'wrapper'),stage=join(wrapper,id);mkdirSync(custody,{recursive:true});mkdirSync(stage,{recursive:true});writeFileSync(join(stage,'evidence'),'exact original');try{if(process.platform==='win32'){protectPublicationAncestors(base,custody);protectPublicationAncestors(base,stage);}return {base,ancestor,custody,wrapper,stage};}catch(error){removeFixture(base,{recursive:true,force:true});throw error;}}
+function fixture(){const base=mkdtempSync(join(parent,'owned-')),ancestor=join(base,'ancestor'),custody=join(ancestor,'custody'),wrapper=join(ancestor,'wrapper'),stage=join(wrapper,id);mkdirSync(custody,{recursive:true});mkdirSync(stage,{recursive:true});writeFileSync(join(stage,'evidence'),'exact original');if(process.platform==='linux'){chmodSync(join(stage,'evidence'),0o400);chmodSync(stage,0o500);}try{if(process.platform==='win32'){protectPublicationAncestors(base,custody);protectPublicationAncestors(base,stage);}return {base,ancestor,custody,wrapper,stage};}catch(error){removeFixture(base,{recursive:true,force:true});throw error;}}
 function stat(path){const s=lstatSync(path,{bigint:true});return {path,dev:String(s.dev),ino:String(s.ino),mode:String(s.mode),uid:String(s.uid),gid:String(s.gid)};}
 function chain(p){const out=[];for(;;){out.unshift(p);if(dirname(p)===p)return out;p=dirname(p);}}
 const ps=readFileSync('scripts/windows-directory-publication.ps1','utf8');
@@ -87,7 +87,59 @@ for(const kind of ['release','receipt'])test(`Linux real dirfds: ${kind} before-
   renameSync(f.custody,f.custody+'-original');mkdirSync(f.custody);writeFileSync(join(f.custody,'replacement'),'untouched');
   assert.throws(()=>publishDirectoryNoReplace(f.stage,f.custody,id,binding));assert.deepEqual(readdirSync(f.custody),['replacement']);assert.ok(existsSync(f.stage));
   renameSync(f.custody,f.custody+'-replacement');renameSync(f.custody+'-original',f.custody);
-  mkdirSync(join(f.custody,id));assert.throws(()=>publishDirectoryNoReplace(f.stage,f.custody,id,binding));assert.deepEqual(readdirSync(join(f.custody,id)),[]);assert.ok(existsSync(f.stage));
+  mkdirSync(join(f.custody,id));const original=stat(f.stage);assert.throws(()=>publishDirectoryNoReplace(f.stage,f.custody,id,binding));assert.deepEqual(readdirSync(join(f.custody,id)),[]);assert.deepEqual(stat(f.stage),original);assert.equal(lstatSync(f.stage).mode&0o7777,0o500);assert.equal(lstatSync(join(f.stage,'evidence')).mode&0o7777,0o400);
+ }finally{removeFixture(f.base,{recursive:true,force:true});}
+});
+test('Linux protected cross-parent publication retains exact inode, inventory, bytes and modes',{skip:process.platform!=='linux'},()=>{
+ const f=fixture();try{
+  const original=stat(f.stage),binding=bindDirectory(f.custody);bindPublicationSource(binding,f.stage,{parentOnly:true});bindPublicationSource(binding,f.stage);
+  publishDirectoryNoReplace(f.stage,f.custody,id,binding);
+  const final=join(f.custody,id);assert.deepEqual(stat(final),{...original,path:final});assert.equal(existsSync(f.stage),false);
+  assert.deepEqual(readdirSync(final),['evidence']);assert.equal(readFileSync(join(final,'evidence'),'utf8'),'exact original');assert.equal(lstatSync(join(final,'evidence')).mode&0o7777,0o400);
+ }finally{removeFixture(f.base,{recursive:true,force:true});}
+});
+test('Linux extracted helper syncs restored moved object and both source and target parents before success',{skip:process.platform!=='linux'},()=>{
+ const f=fixture();try{
+  const helper=readFileSync('scripts/production-directory-publication.mjs','utf8').match(/const python=`([\s\S]*?)`;/)[1];
+  const input={binding:chain(f.custody).map(stat),source:stat(f.wrapper),stage:stat(f.stage),id};
+  const script=helper.replace('try:\n for b',`synced=[]
+real_fsync=os.fsync
+def checked_fsync(fd):
+ assert stat.S_IMODE(os.fstat(obj).st_mode)==0o500
+ synced.append(fd)
+ real_fsync(fd)
+os.fsync=checked_fsync
+try:
+ for b`)+`\nassert synced==[obj,source,target], synced\n`;
+  assert.notEqual(script,helper);const r=spawnSync('/usr/bin/python3',['-I','-c',script,JSON.stringify(input)],{encoding:'utf8',timeout:10000});assert.equal(r.error,undefined);assert.equal(r.status,0,r.stderr);
+  assert.equal(lstatSync(join(f.custody,id)).mode&0o7777,0o500);assert.equal(lstatSync(join(f.custody,id,'evidence')).mode&0o7777,0o400);
+ }finally{removeFixture(f.base,{recursive:true,force:true});}
+});
+for(const fault of ['rename','source fsync','final identity','restore'])test(`Linux fixed helper: forced ${fault} failure refuses without accepting writable evidence`,{skip:process.platform!=='linux'},()=>{
+ const f=fixture();try{
+  // Modify only the extracted test source: no production argv/env failure switch.
+  const helper=readFileSync('scripts/production-directory-publication.mjs','utf8').match(/const python=`([\s\S]*?)`;/)[1];
+  const input={binding:chain(f.custody).map(stat),source:stat(f.wrapper),stage:stat(f.stage),id},original=stat(f.stage);
+  const script=fault==='rename'?helper.replace("target,os.fsencode(x['id']),1)","-1,os.fsencode(x['id']),1)").replace('os.fsync(obj)',"raise AssertionError('failed rename must not fsync')"):
+   fault==='source fsync'?helper.replace('os.fsync(source)',"assert stat.S_IMODE(os.fstat(obj).st_mode)==0o500\n raise OSError('forced source fsync failure')"):
+   fault==='final identity'?helper.replace('os.fsync(target)',"os.fsync(target)\n os.rename(x['id'],'retained',src_dir_fd=target,dst_dir_fd=target)\n os.mkdir(x['id'],dir_fd=target)"):
+   helper.replace('os.fchmod(obj,0o500)',"raise OSError('forced restoration uncertainty')");
+  assert.notEqual(script,helper);const r=spawnSync('/usr/bin/python3',['-I','-c',script,JSON.stringify(input)],{encoding:'utf8',timeout:10000});assert.equal(r.error,undefined);assert.equal(r.status,1,r.stderr);
+  if(fault==='rename'){
+   assert.match(r.stderr,/\[Errno 9\]/);assert.deepEqual(stat(f.stage),original);assert.deepEqual(readdirSync(f.custody),[]);
+  }else if(fault==='source fsync'){
+   assert.match(r.stderr,/OSError: forced source fsync failure/);assert.equal(existsSync(f.stage),false);
+   const final=join(f.custody,id);assert.deepEqual(stat(final),{...original,path:final});assert.equal(lstatSync(final).mode&0o7777,0o500);assert.deepEqual(readdirSync(f.wrapper),[]);
+  }else if(fault==='final identity'){
+   assert.match(r.stderr,/AssertionError/);assert.deepEqual(stat(join(f.custody,'retained')),{...original,path:join(f.custody,'retained')});assert.deepEqual(readdirSync(join(f.custody,id)),[]);
+  }else{
+   assert.match(r.stderr,/OSError: forced restoration uncertainty/);
+   const final=join(f.custody,id);assert.equal(lstatSync(final).mode&0o7777,0o700);
+   // An interrupted transition is evidence, not something a retry may repair.
+   const retry={...input,source:stat(f.custody),stage:stat(final)};
+   const refused=spawnSync('/usr/bin/python3',['-I','-c',helper,JSON.stringify(retry)],{encoding:'utf8',timeout:10000});assert.equal(refused.error,undefined);assert.equal(refused.status,1,refused.stderr);assert.match(refused.stderr,/AssertionError/);assert.equal(lstatSync(final).mode&0o7777,0o700);
+  }
+  const member=fault==='rename'?join(f.stage,'evidence'):join(f.custody,fault==='final identity'?'retained':id,'evidence');assert.equal(lstatSync(member).mode&0o7777,0o400);assert.equal(readFileSync(member,'utf8'),'exact original');
  }finally{removeFixture(f.base,{recursive:true,force:true});}
 });
 for(const location of ['custody','ancestor'])test(`Linux real dirfds: ${location} after binding cannot redirect publication and cannot return false success`,{skip:process.platform!=='linux'},async()=>{
@@ -100,6 +152,6 @@ for(const location of ['custody','ancestor'])test(`Linux real dirfds: ${location
   p.stdout.on('data',c=>{out+=c;if(!acted&&out.includes('BOUND')){acted=true;renameSync(f[location],f[location]+'-original');mkdirSync(f[location]);writeFileSync(join(f[location],'replacement'),'untouched');}});
   const [code]=await once(p,'close');assert.ok(acted);assert.notEqual(code,0,'original binding recheck must refuse success');
   const original=location==='custody'?f.custody+'-original':join(f.ancestor+'-original','custody');
-  assert.equal(readFileSync(join(original,id,'evidence'),'utf8'),'exact original');assert.deepEqual(readdirSync(f[location]),['replacement']);
+  assert.equal(readFileSync(join(original,id,'evidence'),'utf8'),'exact original');assert.equal(lstatSync(join(original,id)).mode&0o7777,0o500);assert.deepEqual(readdirSync(f[location]),['replacement']);
  }finally{removeFixture(f.base,{recursive:true,force:true});}
 });
