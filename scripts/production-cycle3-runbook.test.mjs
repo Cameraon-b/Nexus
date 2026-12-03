@@ -5,7 +5,7 @@ import {resolve,join} from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import {removeFixture} from './fixtures/operation-candidate.mjs';
-const text=readFileSync('deployment/release-bridge-procedure.md','utf8');
+const text=readFileSync('deployment/release-bridge-procedure.md','utf8').replaceAll('\r\n','\n');
 const block=heading=>{const section=text.slice(text.indexOf(heading));return section.split('```')[1].replace(/^[^\n]*\n/,'');};
 const hash=b=>createHash('sha256').update(b).digest('hex');
 function zero(){const root=resolve('.local/cycle3-runbook');mkdirSync(root,{recursive:true});assert.equal(readdirSync(root).length,0,'Synthetic fixture contamination; foreign state preserved');}

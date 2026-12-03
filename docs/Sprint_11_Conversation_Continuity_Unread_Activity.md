@@ -1,10 +1,10 @@
 # Sprint 11 — Conversation Continuity and Unread Activity
 
-**Date:** December 1, 2026 (CST)
+**Date:** December 2, 2026 (CST)
 
-**Repository state:** feature commit `d5cadeedd7b030273ca6c40b97cfb9593dc5a382` on `sprint-11-conversation-unread-state`, based on `c2093254ac520390a5a0f7ac32daf57150f56251`
+**Repository state:** deployed application merge `9b0b61f1220a27acafd3c1e87644be82301e0b29` is published on local/Gitea `main`; feature source `d5cadeedd7b030273ca6c40b97cfb9593dc5a382`, bridge source `44221e310716fcc74b414d86a007ffc518f9eb85`, trusted-interpreter correction `1016816a850cb109f2033821d1f8f20cf503d8a4`, and Linux publication correction `bbc8de7a8145654d64190fff8bd8d44288258e44`. This closeout document is committed and published separately after its final evidence gates pass.
 
-**Status:** Source/disposable evidence and independent source acceptance are recorded below. Cycle 4 corrected authenticated schema identity and modal response races. The source is committed on the feature branch. Deployment-enablement cycle 1 now implements the immutable application release bridge for independent review; live acceptance remains blocked. Not safe to deploy. Merge, real-database migration, Nora deployment, and main-branch publication remain pending.
+**Status:** Engineering closeout complete. Native Linux, real isolated Docker/Compose, pre-migration backup, Nora migration/start, live proxy health, metadata-v3 post-backup, off-host pull, and disposable restore verification passed. Sprint 11 is deployed at `https://nexus.aether.lab`. Authenticated administrator Add human/unread journeys are left for Cameron's owner test because Hermes does not possess the administrator password and did not create an unwanted permanent account.
 
 ## Goal and delivered scope
 
@@ -25,14 +25,16 @@ Section totals, timestamps, activity sorting, scroll-aware reading, manual “ma
 
 | State | Sprint 11 status |
 |---|---|
-| Source implementation | Feature source committed as `d5cadeedd7b030273ca6c40b97cfb9593dc5a382`; source acceptance docs committed as `b0f623d6c090441a934c104f5b7031f77a71ef1b`. Release-build bridge changes remain uncommitted on the bridge branch/worktree. |
-| Disposable PostgreSQL acceptance | Completed with unique `nexus_test_*` and `nexus_ui_test_*` databases |
-| Local protected `nexus` database | **Not migrated or mutated**; aggregate baseline remained unchanged |
-| Normal local UI/API | No Sprint 11 runtime installation was performed; existing processes were not used as migration evidence |
-| Nora production | **Not deployed**; it remains on the accepted Sprint 8 application image/commit `909cadc9edf6ff8484b8859b0f17ac9b0184a1c0` |
-| Git | Sprint 11 source and source acceptance docs commits exist as identified above. No bridge commit, merge, or push is claimed; native Linux/real Docker acceptance and deployment remain pending. |
+| Source implementation | Feature, bridge and bounded corrections are merged into `main` at `9b0b61f1220a27acafd3c1e87644be82301e0b29`. |
+| Disposable PostgreSQL acceptance | Completed with unique `nexus_test_*` and `nexus_ui_test_*` databases. |
+| Local protected `nexus` database | **Not migrated or mutated**; the recorded development aggregate baseline remained unchanged. |
+| Normal local UI/API | No Sprint 11 runtime installation was required for production acceptance; local developer startup remains independent. |
+| Native/release acceptance | Nora native interpreter/publication/global-lock checks passed. Real isolated Docker/Compose built exact images, migrated/started, survived tag replacement, and refused after exact-ID deletion. |
+| Nora production | **Deployed** at `https://nexus.aether.lab` from merge `9b0b61f1220a27acafd3c1e87644be82301e0b29`, release `69ac1fab7a2956ae7af333a62459644b6022fb569ee241d4e02d96e32e317434`, receipt `7eddbf7a5da2d63466d8b9d9deb402c491719e265a2e0abff68f365c42cb9406`. |
+| Production data/recovery | Pre-upgrade encrypted backup verified and copied off host. Migration history has twelve exact IDs and `ConversationReadCursors`. Metadata-v3 post-backup, off-host pull and disposable restore verification passed. |
+| Git | The deployed application merge `9b0b61f1220a27acafd3c1e87644be82301e0b29` is published on local/Gitea `main`. The closeout documentation commit follows after the final evidence gates; GitHub remains Cameron-managed and untouched. |
 
-Disposable verification proves the code and migration path; it is not authorization to alter either real database.
+Disposable and native verification established the release path; the separately approved production cutover supplied the deployment and recovery evidence.
 
 ## How the implementation works
 
@@ -678,3 +680,41 @@ Continuation checks:
 Source-parent durability follow-up: syntax checks passed for the helper module and both changed test files; the focused procedure/Sprint docs tests passed **2/2**. Local Ubuntu WSL `/usr/bin/python3` execution of the extracted helper passed five focused scenarios: exact restored-object/source/target fsync sequence, forced source-fsync failure with protected **0500** final and **0400** member, failed rename without fsync, restoration failure, and final-identity failure. These were direct extracted-helper checks on disposable Linux temporary directories, not the Node unit runner (Linux Node was unavailable), Nora acceptance or real Docker acceptance.
 
 The earlier continuation results remain Windows/source checks, not native Linux acceptance. **Deployment remains blocked pending Hermes' native Nora rerun**, real isolated Docker acceptance and separately authorized live gates. No commit, SSH, Nora/live-system access, Docker or production-data operation occurred.
+
+## Final merge, native acceptance and Nora deployment
+
+This section supersedes the historical pending-state conclusions above. Cameron authorized completion after the bounded bridge corrections. The deployed application merge `9b0b61f1220a27acafd3c1e87644be82301e0b29` was published to local/Gitea `main`; this closeout documentation is committed and published separately after final evidence validation. GitHub remained untouched.
+
+### Accepted release identities
+
+- Operational candidate: `db6036e9d408eaf6948da98d9aa68d128ce5809e80bfdf14f88897610d2b9e52`.
+- Application release: `69ac1fab7a2956ae7af333a62459644b6022fb569ee241d4e02d96e32e317434`.
+- Completed-build receipt: `7eddbf7a5da2d63466d8b9d9deb402c491719e265a2e0abff68f365c42cb9406`.
+- API image: `sha256:af9e980d0954b70bfcf598caeca696f7fbd65fe4b1193c7f398aa789ab8d2c95`.
+- Frontend image: `sha256:dc68f8f66a3094db28877ab71363d86a5737885a80b7d8f922b24b1bd2914ef5`.
+
+Reeba constructed the candidate and release from clean final Git objects, verified both identities, and transferred public packages plus the separately authenticated six-file bootstrap closure. Nora installed and reverified the exact bytes under bound custody. The receipt root and its parent were pre-provisioned as private `0700` custody before the real build.
+
+### Native Linux and isolated Docker acceptance
+
+Nora accepted its root-owned distro `/usr/bin/python3` symlink under the corrected single-component/canonical-target contract. Native publication exercised the protected `0500 → 0700 → 0500` directory transition, `RENAME_NOREPLACE`, final identity checks and moved-object/source-parent/target-parent fsync ordering. The exact production native global-lock namespace and receipt ACL path passed after establishing test-owned private fixture custody.
+
+Real isolated Docker/Compose acceptance built both application images from deterministic release tar bytes over stdin, verified OCI revision/release/candidate/role labels, migrated and started from exact receipt IDs, passed ready/auth status checks and confirmed `ConversationReadCursors`. Retagging expected tags to old images did not change exact-ID consumption. Deleting the exact images caused the required refusal without pull or rebuild, and the disposable project was destroyed.
+
+### Production backup, migration and live state
+
+Before migration, the accepted Sprint 10 producer created and verified `nexus-backup-20261203T035606Z.tar.age`; its encrypted quartet was also copied off Nora and its ciphertext checksum independently matched. Production was quiesced, the retained old configuration was copied into rollback custody, and `production.env` was atomically advanced to final commit `9b0b61f1220a27acafd3c1e87644be82301e0b29`.
+
+Migration and start consumed only receipt `7eddbf7a5da2d63466d8b9d9deb402c491719e265a2e0abff68f365c42cb9406` through `--no-build --pull never`. Running API/frontend containers matched the receipt's exact image IDs; PostgreSQL, API and frontend were healthy. The live frontend proxy returned `{"status":"ready"}` and `{"requiresBootstrap":false,"registrationAvailable":false}`. Migration history contains the exact twelve ordered IDs ending in `20261202023326_HumanConversationReadCursors`; production aggregates after migration were accounts `1`, participants `1`, conversations `1`, messages `0`, sessions `6`, integration tokens `0`, message drafts `0`, approval decisions `0`, memberships `1`, inbox cursors `0`, and conversation read cursors `1`.
+
+The backup systemd service now executes the final candidate and its timer is active/enabled. The Windows off-host pull wrapper also points at the final candidate.
+
+### Metadata-v3 recovery proof
+
+The final producer created `nexus-backup-20261203T040529Z.tar.age`. Verification authenticated metadata version `3`, final commit and exact image IDs, all twelve ordered migration IDs, and `conversationReadCursors:1`. The off-host pull verified the signed quartet and retention policy, retaining five backups.
+
+The first disposable restore attempt refused before restoration because Reeba did not yet possess the receipt's exact API/frontend image IDs; exact-project cleanup left zero containers, networks or volumes. The two public application images were then streamed over the authenticated Nora SSH channel and loaded by exact SHA-256 ID. The noninteractive rerun correctly refused at the passphrase-protected age identity because no terminal was available. Cameron then entered the recovery passphrase locally in a dedicated terminal; the accepted command reported `Recovery operation verified; no private configuration displayed.` The successful run restored PostgreSQL/data-protection keys, compared exact metadata-v3 aggregates/migration identity, verified the frontend/auth contract, and removed every disposable project resource. Parent checks confirmed zero project containers, networks and volumes after exit.
+
+### Owner acceptance boundary
+
+The application is available at `https://nexus.aether.lab`. Hermes verified public HTTPS rendering, ready/auth capability state and anonymous authentication/CSRF refusal, but did not possess Cameron's administrator password. It therefore did not create a permanent test account merely to exercise Add human. Cameron's owner test remains: sign in, create the intended ordinary human, sign in independently, and exercise unread persistence/visible acknowledgement/dialog-hidden behavior. That owner journey is not an engineering deployment blocker and avoids leaving an unwanted non-revocable acceptance account.
