@@ -20,7 +20,7 @@ This endpoint works when public registration is disabled. Production Compose rem
 
 ## Sprint 11 source vs deployment boundary
 
-Release-bridge cycle 3 adds canonical global lock recovery, atomic receipt staging/retirement, exact synthetic process-tree cleanup and executable two-phase Nora staging. Independent final review and native Linux/Docker/live acceptance remain pending; no deployment is authorized.
+Bridge commit `44221e310716fcc74b414d86a007ffc518f9eb85` adds canonical global lock recovery, custody-bound atomic release/receipt publication and retirement, exact synthetic process-tree cleanup, and executable two-mode bootstrap plus two-phase Nora staging. Independent source review passed; native Linux/Docker/live acceptance remains pending, so no deployment is yet authorized.
 
 Backup metadata v3 requires the `ConversationReadCursors` aggregate, twelve migrations, and exact scalar counts; authenticated v2 restores stay bound to their recorded pre-Sprint-11 schema/release. No zero cursor count is invented. No real database migration or backup/restore was performed in cycle 3.
 

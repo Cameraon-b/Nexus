@@ -224,7 +224,7 @@ The pre-provisioned receipt root and immediate staging parent must be canonical,
 
 Tests use `scripts/fixtures/receipt-test-preload.mjs` explicitly to exclude only enclosing `.local` harness ancestors after auditing the real synthetic root and staging parent. This loader is excluded from the candidate inventory and is never a production root/ACL override. The serial **exact production native namespace** test first inspects real production owner/evidence, refuses/skips without mutation when occupied, redirects only synthetic durable state, and asserts the native helper's production-branch marker plus live exclusion, exact owner/helper absence, reviewed recovery and reacquisition. Ordinary parallel tests keep unique native names. Linux real-helper tests and privileged Windows owner reassignment remain platform acceptance requirements when unavailable on the source host.
 
-Retirement preserves the **primary retirement** classification and **secondary cleanup** uncertainty together. Release failure alone or alongside retirement failure suppresses success; cleanup diagnostics require scheduling suspension and private recovery inspection. No path is printed. Remaining gates: **source independent review**, **native Linux/real Docker isolated acceptance**, then separately approved live backup/migration/deployment. Source tests never authorize those operations.
+Retirement preserves the **primary retirement** classification and **secondary cleanup** uncertainty together. Release failure alone or alongside retirement failure suppresses success; cleanup diagnostics require scheduling suspension and private recovery inspection. No path is printed. The source independent review is complete at bridge commit `44221e310716fcc74b414d86a007ffc518f9eb85`. Remaining gates: **native Linux/real Docker isolated acceptance**, then separately approved live backup/migration/deployment. Source tests never authorize those operations.
 
 ### Receipt publication and bounded stale-stage retirement
 
@@ -242,4 +242,3 @@ node "$CANDIDATE/scripts/production-receipt-stage.mjs" --receipt-custody "$RECEI
 ```
 
 Verify migration identity, ready/live health, HTTPS sign-in/CSRF and registration false. Failed migration remains quiesced; never roll back incompatible schema by retagging. Use the reviewed retained-release/backup restore plan. This is repository-only work: **not deployed**, isolated native Linux/Docker/live acceptance and deployment approval remain pending.
-
