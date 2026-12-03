@@ -19,6 +19,20 @@ export function processIdentity(pid=process.pid){
   return Object.freeze({pid:String(pid),start});
  }catch{throw fail();}
 }
+// Positive absence proof; query failures are not absence. A reused PID is
+// acceptable only when its independently queried start identity differs.
+export function processIdentityAbsent(expected){
+ if(!expected||!/^[1-9][0-9]*$/.test(expected.pid)||!/^[1-9][0-9]*$/.test(expected.start))throw fail();
+ const pid=Number(expected.pid);if(!Number.isSafeInteger(pid))throw fail();
+ if(process.platform==='linux'){
+  try{process.kill(pid,0);}catch(e){if(e.code==='ESRCH')return true;throw fail();}
+ }else if(process.platform==='win32'){
+  const command=`$ErrorActionPreference='Stop';$p=@(Get-Process -Id ${pid} -ErrorAction SilentlyContinue);if($p.Count -eq 0){[Console]::Out.Write('absent')}else{[Console]::Out.Write($p[0].StartTime.ToUniversalTime().ToFileTimeUtc().ToString())}`;
+  const r=spawnSync('powershell.exe',['-NoProfile','-NonInteractive','-Command',command],{encoding:'utf8',timeout:10000,windowsHide:true});
+  if(r.status!==0)throw fail();if(r.stdout==='absent')return true;if(!/^[1-9][0-9]*$/.test(r.stdout))throw fail();return r.stdout!==expected.start;
+ }else throw fail();
+ return processIdentity(pid).start!==expected.start;
+}
 export function assertProcessIdentity(expected){
  const actual=processIdentity(Number(expected.pid));
  if(actual.start!==expected.start)throw fail();

@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import {fail,exactKeys,keyFingerprint} from './production-recovery.mjs';
 import {composeEnvironment} from './production-environment.mjs';
 import {cidrsOverlap,auditRuntime} from './production-acceptance-safety.mjs';
-import {aggregateSql,parseAggregates,sameAggregates,psqlArgs} from './production-aggregates.mjs';
+import {validateAggregates,aggregateSqlFor,parseAggregates,sameAggregates,psqlArgs} from './production-aggregates.mjs';
 const configKeys=['identity','tempRoot','sourceProject','host','bindIp','port','backendSubnet','backendDynamicRange','frontendIp','edgeSubnet','edgeDynamicRange','edgeProxy'];
 function range(text){
  if(typeof text!=='string'||!/^\d+\.\d+\.\d+\.\d+\/(?:[0-9]|[12][0-9]|3[0-2])$/.test(text))fail();
@@ -92,6 +92,7 @@ export function restoreStack({project,root,stage,config:r,metadata:m,files,run})
  const helper=(command,input)=>docker(['run','--rm','--pull','never','--name',project+'_key_restore','--label',`com.docker.compose.project=${project}`,'--label','com.docker.compose.service=key-restore','--network','none','--read-only','--cap-drop','ALL',...(input?['--cap-add','CHOWN']:[]),'--security-opt','no-new-privileges:true','--user',input?'0':'1654:1654','--mount',`type=volume,src=${project}_keys,dst=/keys`,'--entrypoint','/bin/sh',...(input?['-i']:[]),m.imageIds.postgres,'-ec',command],input);
  try{
   if(!/^nexus_s10_restore_[a-z0-9_]+$/.test(project))fail();validateRestoreConfig(r);
+  validateAggregates(m.aggregates,m.version);if(m.migrationCount!==m.aggregates.migrations)fail();
   if(!files['includes/database-password']?.length)fail();
   writeFileSync(secret,files['includes/database-password'],{mode:0o444,flag:'wx'});
   chmodSync(secret,0o444); // Exact file-backed secret mode, independent of host umask; stage is 0700.
@@ -133,7 +134,7 @@ export function restoreStack({project,root,stage,config:r,metadata:m,files,run})
    for(const k of ['PidMode','UTSMode','UsernsMode','CgroupParent'])assert.equal(h[k]??'','');
    assert.ok([undefined,'private'].includes(h.IpcMode));
    const s=identity(c);const expected=s==='frontend'?[project+'_backend',project+'_edge']:[project+'_backend'];assert.deepEqual(Object.keys(c.NetworkSettings.Networks).sort(),expected.sort());if(s==='frontend')assert.equal(c.NetworkSettings.Networks[project+'_backend'].IPAddress,r.frontendIp);}
-  if(!sameAggregates(parseAggregates(docker(psqlArgs(pg,aggregateSql))),m.aggregates))fail();
+  if(!sameAggregates(parseAggregates(docker(psqlArgs(pg,aggregateSqlFor(m.version))),m.version),m.aggregates,m.version))fail();
   const url=`http://${r.bindIp==='::1'?'[::1]':r.bindIp}:${r.port}/api/auth/status`;
   const status=JSON.parse(run(process.execPath,['--input-type=module','-e',statusProbe,url,r.host]));
   if(status.requiresBootstrap!==(m.aggregates.accounts===0)||status.registrationAvailable!==false)fail();

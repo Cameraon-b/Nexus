@@ -24,7 +24,7 @@ const fail=code=>Object.assign(Error('Operation lock custody could not be verifi
 const same=(a,b)=>a.device===b.device&&a.inode===b.inode&&(process.platform!=='linux'||(a.uid===b.uid&&a.mode===b.mode));
 function identity(path){const s=lstatSync(path,{bigint:true});if(!s.isDirectory()||s.isSymbolicLink()||realpathSync(path)!==resolve(path))throw fail();return {path:resolve(path),device:String(s.dev),inode:String(s.ino),...(process.platform==='linux'?{uid:String(s.uid),mode:String(s.mode&0o7777n)}:{})};}
 const within=(base,path)=>{const rel=relative(base,path);return !!rel&&rel!=='..'&&!rel.startsWith('..'+sep)&&!isAbsolute(rel);};
-export function bindOperationCustody(config,candidate,{custodyRoot}={}){
+export function bindOperationCustody(config,candidate,{custodyRoot,globalOnly=false}={}){
  candidate=resolve(candidate);
  // The installed layout is an explicit custody contract, never a common-ancestor
  // guess. A source checkout is deliberately not an operational installation.
@@ -38,7 +38,7 @@ export function bindOperationCustody(config,candidate,{custodyRoot}={}){
  // Explicit programmatic unit-fixture seam only. CLI supplies no custodyRoot.
  const candidateBinding=custodyRoot?undefined:bindCandidate(candidate);
  const bindings=new Map();
- for(const start of [candidate,...(candidateBinding?.directories??[]),dirname(resolve(config)),custody])for(let p=start;;p=dirname(p)){if(!bindings.has(p))bindings.set(p,identity(p));if(dirname(p)===p)break;}
+ for(const start of [...(globalOnly?[]:[candidate]),...(candidateBinding?.directories??[]),dirname(resolve(config)),custody])for(let p=start;;p=dirname(p)){if(!bindings.has(p))bindings.set(p,identity(p));if(dirname(p)===p)break;}
  const directory=join(custody,'.nexus-production-locks');
  try{bindings.set(directory,identity(directory));}catch(e){if(e.code!=='ENOENT')throw e;}
  return Object.freeze({custody,directory,config:resolve(config),configIdentity,candidateBinding,bindings:[...bindings.values()]});

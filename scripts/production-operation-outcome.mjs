@@ -12,6 +12,8 @@ export function finishOperation(primary,release){
 export function operationFailureLines(error){
  if(error instanceof AggregateError)return error.errors.flatMap(operationFailureLines);
  switch(error?.code){
+ case 'NEXUS_RECEIPT_RETIREMENT':return ['NEXUS_RECEIPT_RETIREMENT: receipt stage retirement refused; evidence retained where possible.'];
+ case 'NEXUS_RELEASE_BUILD':return ['NEXUS_RELEASE_BUILD: '+error.message];
  case 'NEXUS_OPERATION_LOCK_CLEANUP':return ['NEXUS_OPERATION_LOCK_CLEANUP: operation lock cleanup unverified. Suspend scheduling and inspect private recovery state before retrying.'];
  case 'NEXUS_OPERATION_LOCKED':return ['Production operation refused: operation lock is held. Do not steal stale locks; follow deployment/README.md recovery verification.'];
  case 'NEXUS_RECOVERY_CLEANUP':return ['Sensitive cleanup could not be verified. Suspend recovery scheduling and inspect private recovery state before retrying.'];

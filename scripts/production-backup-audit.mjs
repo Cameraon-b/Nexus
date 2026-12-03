@@ -3,6 +3,10 @@ import {isIP} from 'node:net';
 import {auditRuntime} from './production-acceptance-safety.mjs';
 import {auditRestoreCompose} from './production-restore.mjs';
 import {fail} from './production-recovery.mjs';
+export function validRuntimeImageReference(container,publicTag){
+ const id=container.Image,reference=container.Config?.Image;
+ return /^sha256:[a-f0-9]{64}$/.test(id??'')&&(reference===publicTag||reference===id);
+}
 export function auditBackupCompose(c,{project,secret,root}){
  const port=c.services.frontend.ports;if(!Array.isArray(port)||port.length!==1)fail();
  const bind=port[0].host_ip;if(!isIP(bind)||['0.0.0.0','::'].includes(bind))fail();
@@ -16,6 +20,8 @@ export function auditBackupRuntime(containers,c,{project,secret,settings}){
  auditRuntime(containers,settings.bindIp,{frontendPort:settings.port,project,secretFile:secret,approvedProductionBinding:true});
  for(const container of containers){
   const s=container.Config.Labels['com.docker.compose.service'],h=container.HostConfig;
+  if(!validRuntimeImageReference(container,c.services[s]?.image))fail();
+  if(s!=='postgres'&&container.Config.Labels['org.opencontainers.image.revision']!==c.services.api.image.replace(/^nexus-api:/,''))fail();
   const networks=s==='frontend'?[project+'_backend',project+'_edge']:[project+'_backend'];assert.deepEqual(Object.keys(container.NetworkSettings.Networks).sort(),networks.sort());
   if(s==='frontend')assert.equal(container.NetworkSettings.Networks[project+'_backend'].IPAddress,settings.frontendIp);
   for(const k of ['CapAdd','CapDrop','Devices','DeviceRequests','VolumesFrom','Links','ExtraHosts','Dns','DnsSearch','DnsOptions'])assert.deepEqual(h[k]??[],[]);

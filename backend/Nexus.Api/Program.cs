@@ -219,10 +219,24 @@ humanConversations.MapGet("/{conversationId}/messages", async (string conversati
     var user = await identity.Resolve(context.Request.Cookies["nexus.session"]);
     return user is null ? Results.Unauthorized() : Results.Ok(await workspace.Messages(conversationId, user.ParticipantId));
 });
+humanConversations.MapPost("/{conversationId}/read", async (string conversationId, ReadConversationRequest request, IIdentityStore identity, IWorkspaceStore workspace, HttpContext context) =>
+{
+    var user = await identity.Resolve(context.Request.Cookies["nexus.session"]);
+    context.Response.Headers.CacheControl = "no-store";
+    return user is null ? Results.Unauthorized() : Results.Ok(await workspace.Acknowledge(conversationId, user.ParticipantId, request.MessageId));
+});
 humanConversations.MapPost("/{conversationId}/messages", async (string conversationId, PostMessageRequest request, IIdentityStore identity, IWorkspaceStore workspace, HttpContext context) =>
 {
     var user = await identity.Resolve(context.Request.Cookies["nexus.session"]);
     return user is null ? Results.Unauthorized() : Results.Ok(await workspace.Post(conversationId, user.ParticipantId, request));
+});
+
+app.MapPost("/api/admin/humans", async (RegisterRequest request, AgentStore agents, IIdentityStore identity, HttpContext context) =>
+{
+    var user = await identity.Resolve(context.Request.Cookies["nexus.session"]);
+    await agents.RequireAdmin(user?.Id);
+    context.Response.Headers.CacheControl = "no-store";
+    return Results.Ok(await identity.CreateHuman(request));
 });
 
 app.MapGet("/api/admin/agents", async (AgentStore agents, IIdentityStore identity, HttpContext context) =>

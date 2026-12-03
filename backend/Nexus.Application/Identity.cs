@@ -14,6 +14,7 @@ public interface IIdentityStore
     Task<bool> RequiresBootstrap();
     Task<SessionResult> Bootstrap(BootstrapRequest request);
     Task<SessionResult> Register(RegisterRequest request);
+    Task<UserDto> CreateHuman(RegisterRequest request);
     Task<SessionResult> Login(LoginRequest request);
     Task Logout(string? token);
     Task<UserDto?> Resolve(string? token);

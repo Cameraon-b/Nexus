@@ -7,9 +7,10 @@ import {join,resolve,dirname} from 'node:path';
 import {tmpdir} from 'node:os';
 import {candidateInventory} from './production-candidate-inventory.mjs';
 import {removeFixture,relaxFixture} from './fixtures/operation-candidate.mjs';
+const local=resolve('.local/release-bridge-tests');mkdirSync(local,{recursive:true});
 function command(args){return spawnNodeSync(['scripts/production-candidate.mjs',...args],{encoding:'utf8',timeout:90000});}
 test('round14 builder excludes unlisted private/generated files and refuses hardlink/reparse allowed inputs',()=>{
- const d=mkdtempSync(join(resolve('artifacts'),'nexus-r14-source-'));
+ const d=mkdtempSync(join(local,'nexus-r14-source-'));
  try{
   const source=join(d,'source'),custody=join(d,'custody');mkdirSync(source);mkdirSync(custody);
   for(const name of candidateInventory){mkdirSync(dirname(join(source,name)),{recursive:true});copyFileSync(resolve(name),join(source,name));}
@@ -23,7 +24,7 @@ test('round14 builder excludes unlisted private/generated files and refuses hard
  }finally{removeFixture(d,{recursive:true,force:true});}
 });
 test('round14 production builder deterministic exact idempotence, closed inventory and verification',()=>{
- const d=mkdtempSync(join(resolve('artifacts'),'nexus-r14-builder-'));
+ const d=mkdtempSync(join(local,'nexus-r14-builder-'));
  try{
   const args=['construct','--source',resolve('.'),'--custody',d];
   const first=command(args);assert.equal(first.status,0,first.stderr);assert.match(first.stdout,/^[a-f0-9]{64}\n$/);

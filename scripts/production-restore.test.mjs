@@ -10,6 +10,17 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {fakeRestore,project,keys,metadata} from './fixtures/restore-runner.mjs';
 import {aggregates} from './fixtures/recovery.mjs';
+import {invalidMigrationIds} from './fixtures/sprint11-identity.mjs';
+test('migration identity restore rejects before any resource or secret staging; restored drift refuses',()=>{
+ for(const migrationIds of invalidMigrationIds)fixture(o=>{
+  o.metadata={...o.metadata,aggregates:{...aggregates,migrationIds}};
+  const f=stack(o);assert.throws(f.go,e=>!e.message.includes('private-secret'));assert.equal(f.calls.length,0);
+  assert.equal(existsSync(join(o.stage,'database-password')),false);
+ });
+ fixture(o=>{const f=stack(o,(r,c)=>c.args.at(-1).includes('json_build_object')?JSON.stringify({...aggregates,migrationIds:[...aggregates.migrationIds].reverse()}):r);
+  assert.throws(f.go);assert.ok(f.calls.some(c=>c.args.includes('down')));
+ });
+});
 export const restoreConfig={identity:'/private/identity',tempRoot:'/private/temp',sourceProject:'nexus_prod_example',host:'localhost',bindIp:'127.0.0.1',port:49991,backendSubnet:'10.251.10.0/24',backendDynamicRange:'10.251.10.128/25',frontendIp:'10.251.10.2',edgeSubnet:'10.251.11.0/24',edgeDynamicRange:'10.251.11.128/25',edgeProxy:'10.251.11.2'};
 test('restore closed config validates private nested isolated ranges and loopback publication',()=>{
  assert.deepEqual(validateRestoreConfig({...restoreConfig}),restoreConfig);
@@ -38,6 +49,20 @@ test('exact restore command order, stdin archives, private generated env, migrat
  for(const c of f.calls){assert.ok(Array.isArray(c.args));assert.ok(!c.args.join(' ').includes('fake-private'));if(c.exe==='docker'&&c.args[0]==='compose')assert.equal(c.args[c.args.indexOf('--env-file')+1],join(o.stage,'production.env'));}
  assert.equal(f.calls.filter(c=>c.down&&c.args[1]==='ls').length,6);
 }));
+test('Sprint 11 restore compares cursor count; v2 restores only its recorded pre-Sprint-11 schema',()=>{
+ for(const version of [2,3])for(const drift of [false,true])fixture(o=>{
+  const counts={...aggregates,migrations:version===2?11:12};if(version===2){delete counts.conversationReadCursors;delete counts.migrationIds;}
+  o.metadata={...o.metadata,version,migrationCount:counts.migrations,aggregates:counts};
+  let compared=false;
+  const f=stack(o,(r,c)=>{
+   if(c.args.at(-1).includes('json_build_object')){
+    compared=true;assert.equal(c.args.at(-1).includes('"ConversationReadCursors"'),version===3);
+    return JSON.stringify({...counts,...(drift?version===2?{migrations:12}:{conversationReadCursors:counts.conversationReadCursors+1}:{})});
+   }return r;
+  });
+  if(drift)assert.throws(f.go);else f.go();assert.ok(compared);assert.ok(f.calls.some(c=>c.args.includes('down')));
+ });
+});
 test('blocker: every restore startup is bound to signed IDs despite substituted tags',()=>fixture(o=>{
  const tags=new Map(Object.entries(metadata.images).map(([s,tag])=>[tag,metadata.imageIds[s]]));const substituted='sha256:'+'f'.repeat(64);let startups=0;
  const f=stack(o,(r,c)=>{
@@ -72,7 +97,7 @@ test('restored zero accounts requires bootstrap while registration remains close
  });f.go();assert.ok(f.calls.some(c=>c.args.includes('down')));
 }));
 test('review: restored Memberships/InboxCursors mismatch or frontend proof failure refuses and tears down',()=>{
- for(const key of ['memberships','inboxCursors','frontend'])fixture(o=>{const f=stack(o,(r,c)=>{if(key==='frontend'&&c.args.some(a=>a.includes('await verifyFrontend')))return 'broken frontend';if(key!=='frontend'&&c.args.at(-1).includes('json_build_object'))return JSON.stringify({...aggregates,[key]:aggregates[key]+1});return r;});assert.throws(f.go);assert.ok(f.calls.some(c=>c.args.includes('down')));});
+ for(const key of ['memberships','inboxCursors','conversationReadCursors','frontend'])fixture(o=>{const f=stack(o,(r,c)=>{if(key==='frontend'&&c.args.some(a=>a.includes('await verifyFrontend')))return 'broken frontend';if(key!=='frontend'&&c.args.at(-1).includes('json_build_object'))return JSON.stringify({...aggregates,[key]:aggregates[key]+1});return r;});assert.throws(f.go);assert.ok(f.calls.some(c=>c.args.includes('down')));});
 });
 test('preexisting container/network/volume, local image mismatch, network overlap and occupied port refuse before resource creation',()=>{
  for(const defect of ['container','network','volume','named-container','named-network','named-volume','image','overlap','port'])fixture(o=>{

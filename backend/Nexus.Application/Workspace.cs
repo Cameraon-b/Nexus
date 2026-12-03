@@ -9,9 +9,12 @@ public sealed record ConversationDto(
     string State,
     Guid[] ParticipantIds,
     string Description,
-    DateTimeOffset CreatedAt);
+    DateTimeOffset CreatedAt,
+    int UnreadCount = 0);
 public sealed record HomeDto(Participant[] Participants, ConversationDto Conversation, MessageDto[] Messages, ConversationDto[] Conversations);
 public sealed record CreateDirectConversationRequest(Guid ParticipantId);
+public sealed record ReadConversationRequest(Guid MessageId);
+public sealed record ReadConversationResponse(string ConversationId, Guid? MessageId, DateTimeOffset? CreatedAt, int UnreadCount);
 public sealed record PostMessageRequest(string Body, Guid ClientRequestId);
 public sealed record CreateTopicalConversationRequest(string Title, string Description, string OpeningMessage, Guid ClientRequestId);
 public sealed record CreateTopicalConversationResponse(ConversationDto Conversation, MessageDto OpeningMessage);
@@ -21,6 +24,7 @@ public sealed record MessageDto(Guid Id, string ConversationId, Guid AuthorId, s
 }
 public interface IWorkspaceStore
 {
+    Task<ReadConversationResponse> Acknowledge(string conversationId, Guid participantId, Guid messageId);
     Task<ConversationDto> CreateDirect(Guid requesterId, CreateDirectConversationRequest request);
     Task<HomeDto> Home(Guid participantId);
     Task<MessageDto[]> Messages(string conversationId, Guid participantId);

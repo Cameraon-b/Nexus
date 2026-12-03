@@ -25,7 +25,9 @@ public sealed class IdentityStore(NexusDb db, IPasswordHasher<Account> hasher) :
         await transaction.CommitAsync();
         return result;
     }
-    public async Task<SessionResult> Register(RegisterRequest request)
+    public Task<SessionResult> Register(RegisterRequest request) => CreateHuman(request, true);
+    public async Task<UserDto> CreateHuman(RegisterRequest request) => (await CreateHuman(request, false)).User;
+    private async Task<SessionResult> CreateHuman(RegisterRequest request, bool issueSession)
     {
         IdentityRules.ValidateSetup(request.Email, request.DisplayName, request.Password);
         var email = IdentityRules.NormalizeEmail(request.Email)!;
@@ -43,7 +45,13 @@ public sealed class IdentityStore(NexusDb db, IPasswordHasher<Account> hasher) :
             .ToArrayAsync();
         db.Memberships.AddRange(publicConversationIds.Select(id => new Membership { ConversationId = id, ParticipantId = account.ParticipantId }));
         db.Accounts.Add(account);
-        var result = await Issue(account);
+        SessionResult result;
+        if (issueSession) result = await Issue(account);
+        else
+        {
+            await db.SaveChangesAsync();
+            result = new(UserDto.From(account), "", default);
+        }
         await transaction.CommitAsync();
         return result;
     }

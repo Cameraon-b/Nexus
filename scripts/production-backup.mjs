@@ -7,7 +7,7 @@ import {join,isAbsolute,basename,dirname} from 'node:path';
 import {composeEnvironment} from './production-environment.mjs';
 import {externalPath,loadBackupConfig,fail,hash,packTar,keyFingerprint,validatePlaintext,exactKeys,validateRecipientFingerprint} from './production-recovery.mjs';
 import {validateIncludes} from './production-includes.mjs';
-import {auditBackupCompose,auditBackupRuntime} from './production-backup-audit.mjs';
+import {auditBackupCompose,auditBackupRuntime,validRuntimeImageReference} from './production-backup-audit.mjs';
 import {matchingKeys} from './production-signing.mjs';
 import {snapshotKey,recheckKey} from './production-key-snapshot.mjs';
 import {artifactNames,validateMetadata,verifyEnvelope,verifyEnvelopeBytes,signEnvelope,readBoundedFile,maxCiphertextBytes} from './production-envelope.mjs';
@@ -100,7 +100,7 @@ export function backup({project,env,root,config,backupConfig,run=execute,now=()=
   for(const container of containers){
    const label=container.Config?.Labels,service=label?.['com.docker.compose.service'];
    if(label?.['com.docker.compose.project']!==project||!['api','postgres','frontend','migrate'].includes(service)||services.has(service)||!ids.includes(container.Id))fail();
-   if(container.Config.Image!==c.services[service].image||!/^sha256:[a-f0-9]{64}$/.test(container.Image))fail();
+   if(!validRuntimeImageReference(container,c.services[service].image))fail();
    if(service!=='postgres'&&label['org.opencontainers.image.revision']!==commit)fail();
    if(service!=='migrate')imageIds[service]=container.Image;
    if(service==='migrate'?(container.State.Status!=='exited'||container.State.ExitCode!==0):(container.State.Status!=='running'||(['api','postgres'].includes(service)&&container.State.Health?.Status!=='healthy')))fail();
@@ -144,7 +144,7 @@ export function backup({project,env,root,config,backupConfig,run=execute,now=()=
    catch{const error=Error('Backup refused: exact application restart or health audit failed; restore availability using the reviewed exact-project procedure.');error.code='NEXUS_BACKUP_AVAILABILITY';throw error;}
   }
   unchanged();
-  const metadata=validateMetadata({version:2,recipientFingerprint,aggregates,created:nowFromName(n.artifact),project,commit,imageIds,images:{api:c.services.api.image,frontend:c.services.frontend.image,postgres:c.services.postgres.image},services:['api','frontend','migrate','postgres'],migrationCount:aggregates.migrations,keyFingerprint:fingerprint,inventory:Object.fromEntries(Object.entries(files).map(([name,data])=>[name,hash(data)]))},project);
+  const metadata=validateMetadata({version:3,recipientFingerprint,aggregates,created:nowFromName(n.artifact),project,commit,imageIds,images:{api:c.services.api.image,frontend:c.services.frontend.image,postgres:c.services.postgres.image},services:['api','frontend','migrate','postgres'],migrationCount:aggregates.migrations,keyFingerprint:fingerprint,inventory:Object.fromEntries(Object.entries(files).map(([name,data])=>[name,hash(data)]))},project);
   files['metadata.json']=Buffer.from(JSON.stringify(metadata));
   files['manifest.json']=Buffer.from(JSON.stringify(Object.fromEntries(Object.entries(files).map(([name,data])=>[name,hash(data)]))));
   if(Object.values(files).reduce((sum,b)=>sum+512+Math.ceil(b.length/512)*512,1024)>maxArchiveBytes)fail();

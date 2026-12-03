@@ -2,6 +2,7 @@ import {spawn,spawnSync} from 'node:child_process';
 import {randomUUID} from 'node:crypto';
 import {once} from 'node:events';
 import {fileURLToPath} from 'node:url';
+import {rmSync} from 'node:fs';
 import {setTimeout as delay} from 'node:timers/promises';
 import {createServer} from 'vite';
 import {startApi} from './api.mjs';
@@ -33,4 +34,5 @@ finally{
  await ui?.close();
  if(api&&api.exitCode===null){const exit=once(api,'exit');api.kill();await exit;}
  if(created)sql(`DROP DATABASE ${database} WITH (FORCE)`);
+ rmSync(`${root}/.local/test-keys/${database}`,{recursive:true,force:true});
 }

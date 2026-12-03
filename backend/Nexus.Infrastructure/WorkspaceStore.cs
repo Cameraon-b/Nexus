@@ -22,6 +22,38 @@ public sealed class WorkspaceStore(NexusDb db) : IWorkspaceStore
         return db.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock(hashtextextended({lockKey}, 0))");
     }
 
+    public async Task<ReadConversationResponse> Acknowledge(string conversationId, Guid participantId, Guid messageId)
+    {
+        await using var transaction = await db.Database.BeginTransactionAsync();
+        // Same participant -> conversation -> membership lock order as delivery.
+        var conversation = await db.Conversations.AsNoTracking().SingleOrDefaultAsync(c => c.Id == conversationId);
+        if (conversation is null) throw new RuleViolation(404, "Conversation or message not found.");
+        var ids = new[] { participantId }.Concat(new[] { conversation.DirectParticipantLowId, conversation.DirectParticipantHighId }.OfType<Guid>()).Distinct().ToArray();
+        await db.Participants.FromSqlInterpolated($"SELECT * FROM \"Participants\" WHERE \"Id\" = ANY({ids}) ORDER BY \"Id\" FOR SHARE").AsNoTracking().ToArrayAsync();
+        await db.Conversations.FromSqlInterpolated($"SELECT * FROM \"Conversations\" WHERE \"Id\" = {conversationId} FOR SHARE").AsNoTracking().ToArrayAsync();
+        await db.Memberships.FromSqlInterpolated($"SELECT * FROM \"Memberships\" WHERE \"ConversationId\" = {conversationId} AND \"ParticipantId\" = {participantId} FOR SHARE").AsNoTracking().ToArrayAsync();
+        if (!await db.Participants.AnyAsync(p => p.Id == participantId && p.Kind == "human" && p.State == "active")
+            || !await ConversationAccess.For(db, participantId).AnyAsync(c => c.Id == conversationId)
+            || !await db.Messages.AnyAsync(m => m.Id == messageId && m.ConversationId == conversationId && m.State == "delivered"))
+            throw new RuleViolation(404, "Conversation or message not found.");
+        // Lock even for a stale/no-op request: cursor identity and count must describe
+        // one authoritative boundary while another session is advancing it.
+        await db.ConversationReadCursors.FromSqlInterpolated($"SELECT * FROM \"ConversationReadCursors\" WHERE \"ConversationId\" = {conversationId} AND \"ParticipantId\" = {participantId} FOR UPDATE").AsNoTracking().SingleAsync();
+        await db.Database.ExecuteSqlInterpolatedAsync($"""
+            UPDATE "ConversationReadCursors" c SET "MessageId" = {messageId}
+            FROM "Messages" target
+            WHERE c."ConversationId" = {conversationId} AND c."ParticipantId" = {participantId} AND target."Id" = {messageId}
+              AND (c."MessageId" IS NULL OR EXISTS (
+                  SELECT 1 FROM "Messages" old WHERE old."Id" = c."MessageId"
+                    AND (target."CreatedAt", target."Id") > (old."CreatedAt", old."Id")))
+            """);
+        var cursor = await db.ConversationReadCursors.AsNoTracking().SingleAsync(c => c.ConversationId == conversationId && c.ParticipantId == participantId);
+        var boundary = await db.Messages.AsNoTracking().SingleOrDefaultAsync(m => m.Id == cursor.MessageId);
+        var result = new ReadConversationResponse(conversationId, cursor.MessageId, boundary?.CreatedAt, await UnreadCount(conversationId, participantId));
+        await transaction.CommitAsync();
+        return result;
+    }
+
     public async Task<MessageDto[]> Messages(string conversationId, Guid participantId)
     {
         await RequireMembership(conversationId, participantId);
@@ -119,6 +151,8 @@ public sealed class WorkspaceStore(NexusDb db) : IWorkspaceStore
         var memberships = await db.Memberships.AsNoTracking().Where(m => conversationIds.Contains(m.ConversationId)).ToArrayAsync();
         var memberIds = memberships.GroupBy(m => m.ConversationId).ToDictionary(g => g.Key, g => g.Select(m => m.ParticipantId).ToArray());
         var conversationDtos = conversations.Select(c => ToDto(c, c.Kind == "direct" ? new[] { c.DirectParticipantLowId!.Value, c.DirectParticipantHighId!.Value } : memberIds[c.Id], c.Kind == "direct" ? participants.Single(p => p.Id == (c.DirectParticipantLowId == participantId ? c.DirectParticipantHighId : c.DirectParticipantLowId)).Name : null)).ToArray();
+        for (var i = 0; i < conversationDtos.Length; i++)
+            conversationDtos[i] = conversationDtos[i] with { UnreadCount = await UnreadCount(conversationDtos[i].Id, participantId) };
         var main = conversationDtos.Single(c => c.Id == "main");
         var messages = await ReadMessages("main");
         await transaction.CommitAsync();
@@ -147,8 +181,17 @@ public sealed class WorkspaceStore(NexusDb db) : IWorkspaceStore
         var title = conversation.Kind == "direct"
             ? await db.Participants.Where(p => p.Id == (conversation.DirectParticipantLowId == viewerId ? conversation.DirectParticipantHighId : conversation.DirectParticipantLowId)).Select(p => p.Name).SingleAsync()
             : null;
-        return ToDto(conversation, ids, title);
+        var dto = ToDto(conversation, ids, title);
+        return viewerId is { } viewer ? dto with { UnreadCount = await UnreadCount(conversation.Id, viewer) } : dto;
     }
+
+    private Task<int> UnreadCount(string conversationId, Guid participantId) => db.Database.SqlQuery<int>($"""
+        SELECT count(*)::int AS "Value" FROM "Messages" m
+        LEFT JOIN "ConversationReadCursors" c ON c."ConversationId" = m."ConversationId" AND c."ParticipantId" = {participantId}
+        LEFT JOIN "Messages" boundary ON boundary."Id" = c."MessageId"
+        WHERE m."ConversationId" = {conversationId} AND m."State" = 'delivered' AND m."AuthorId" <> {participantId}
+          AND (boundary."Id" IS NULL OR (m."CreatedAt", m."Id") > (boundary."CreatedAt", boundary."Id"))
+        """).SingleAsync();
 
     private static ConversationDto ToDto(Conversation conversation, Guid[] participantIds, string? title = null) =>
         new(conversation.Id, title ?? conversation.Title, conversation.Kind, conversation.State, participantIds, conversation.Description, conversation.CreatedAt);
