@@ -1,8 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {mkdtempSync,mkdirSync,writeFileSync,rmSync} from 'node:fs';
-import {homedir} from 'node:os';
-import {join} from 'node:path';
+import {join,resolve} from 'node:path';
 import {createHash} from 'node:crypto';
 import childProcess from 'node:child_process';
 import {syncBuiltinESMExports} from 'node:module';
@@ -11,7 +10,8 @@ import {privateCustody} from './fixtures/operation-candidate.mjs';
 import {acquireCustodyLock,recoverCustodyLock} from './production-lock-custody.mjs';
 import {testBinding as bindOperationCustody} from './fixtures/operation-candidate.mjs';
 test('round13 same project contends across alternate installed private custody roots',async()=>{
- const d=mkdtempSync(join(homedir(),'.nexus-r13-global-'));let release,helper,dead=false;
+ const local=resolve('.local/release-bridge-tests');mkdirSync(local,{recursive:true});
+ const d=mkdtempSync(join(local,'nexus-r13-global-'));let release,helper,dead=false;
  const original=childProcess.spawn;
  childProcess.spawn=(...args)=>{const c=original(...args);helper=c;return c;};syncBuiltinESMExports();
  try{

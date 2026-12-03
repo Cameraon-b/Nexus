@@ -10,7 +10,7 @@ export function checkedStep(release,step){
  return value;
 }
 export async function residentLock(child,input,{timeout=30000,recovery=false}={}){
- let inputs;
+ let inputs,nativeNamespace;
  let buffer='',total=0,failed=false,closed=false,stdoutClosed=false,code,signal,pending,terminal;
  const finish=()=>{
   if(!closed||!stdoutClosed||!terminal)return;
@@ -27,8 +27,10 @@ export async function residentLock(child,input,{timeout=30000,recovery=false}={}
   const end=buffer.indexOf('\n');if(end<0)return;
   const line=buffer.slice(0,end);buffer=buffer.slice(end+1);
   const match=/^\{"status":"(acquired|released|recovered|absent|locked|cleanup|refused)"\}$/.exec(line);
-  const pinned=/^\{"status":"acquired","config":"(\/proc\/([1-9][0-9]*)\/fd\/[1-9][0-9]{0,5})","candidate":"(\/proc\/([1-9][0-9]*)\/fd\/[1-9][0-9]{0,5})"\}$/.exec(line);
-  if(buffer||!pending||(!match&&!pinned))return stop();
+  const pinned=/^\{"status":"acquired","config":"(\/proc\/([1-9][0-9]*)\/fd\/[1-9][0-9]{0,5})","candidate":"(\/proc\/([1-9][0-9]*)\/fd\/[1-9][0-9]{0,5})"(?:,"nativeNamespace":"production-global")?\}$/.exec(line);
+  const global=/^\{"status":"acquired","nativeNamespace":"production-global"\}$/.exec(line);
+  if(buffer||!pending||(!match&&!pinned&&!global))return stop();
+  if(global||pinned&&line.includes('"nativeNamespace":"production-global"'))nativeNamespace='production-global';
   if(pinned){if(inputs||pinned[2]!==String(child.pid)||pinned[4]!==String(child.pid))return stop();inputs=Object.freeze({config:pinned[1],candidate:pinned[3]});}
   const p=pending;pending=undefined;p.resolve(match?.[1]??'acquired');
  });
@@ -64,6 +66,7 @@ export async function residentLock(child,input,{timeout=30000,recovery=false}={}
   catch{child.stdin.end();child.kill();throw fail();}
  })();
  release.inputs=inputs;
+ release.nativeNamespace=nativeNamespace;
  release.helperPid=child.pid; // Programmatic disposable-fixture observation; never printed.
  release.check=()=>{if(failed||closed||child.exitCode!==null||child.signalCode!==null)throw fail();assertProcessIdentity(helperIdentity);};
  return release;

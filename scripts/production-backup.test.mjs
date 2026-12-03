@@ -33,6 +33,24 @@ import {externalPath,packTar,unpackTar,includeNames,validatePlaintext,hash} from
 import {verifyEnvelope,maxCiphertextBytes,signEnvelope} from './production-envelope.mjs';
 import {aggregates} from './fixtures/recovery.mjs';
 import {invalidMigrationIds} from './fixtures/sprint11-identity.mjs';
+test('cycle2 backup accepts exact ID Config.Image but preserves public tags and fails ID/revision drift',()=>{
+ for(const mode of ['exact','mismatch','revision'])fixture(f=>{
+  const operation=()=>backup({...f,project:'nexus_prod_example',run:(exe,args,options)=>{
+   const result=f.run(exe,args,options);
+   if(args[0]!=='inspect')return result;
+   const containers=JSON.parse(result);
+   for(const c of containers)if(c.Config.Labels['com.docker.compose.service']!=='postgres'){
+    c.Config.Image=mode==='mismatch'?'sha256:'+'0'.repeat(64):c.Image;
+    if(mode==='revision')c.Config.Labels['org.opencontainers.image.revision']='0'.repeat(40);
+   }
+   return Buffer.from(JSON.stringify(containers));
+  }});
+  if(mode==='exact'){
+   operation();const name=readdirSync(f.config.output).find(n=>n.endsWith('.metadata.json')),metadata=JSON.parse(readFileSync(join(f.config.output,name)));
+   assert.match(metadata.images.api,/^nexus-api:[a-f0-9]{40}$/);assert.match(metadata.images.frontend,/^nexus-frontend:[a-f0-9]{40}$/);assert.equal(metadata.images.api,'nexus-api:'+metadata.commit);assert.match(metadata.imageIds.api,/^sha256:[a-f0-9]{64}$/);
+  }else{assert.throws(operation);assert.deepEqual(readdirSync(f.config.output),[]);}
+ });
+});
 test('migration identity backup refuses before dump encryption or publication and restarts safely',()=>{
  for(const migrationIds of invalidMigrationIds)fixture(f=>{
   let restarted=false;

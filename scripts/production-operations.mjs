@@ -1,4 +1,5 @@
 import {mkdirSync,realpathSync,lstatSync,statSync,readFileSync,rmdirSync} from 'node:fs';
+import {acquireGlobalImageLock} from './production-global-image-lock.mjs';
 import {bindOperationCustody,acquireCustodyLock} from './production-lock-custody.mjs';
 import {acquireDirectoryLock} from './production-directory-lock.mjs';
 import {createHash} from 'node:crypto';
@@ -25,12 +26,27 @@ export function acquireOperationLock(project,config,directory,options={}){
  const lock=join(directory,key+'.lock');
  return acquireDirectoryLock(lock,{remove,cleanupCode:'NEXUS_OPERATION_LOCK_CLEANUP',lockedCode:'NEXUS_OPERATION_LOCKED',diagnostics:{config:realpathSync(config)}});
 }
+// Invariant order: host image namespace, then project. Both resident helpers
+// remain alive through publication/consumption. Native global identity derives
+// only from this constant key (not physical custody, candidate or config paths).
+export async function acquireImageOperationLocks(project,config,binding,acquire=acquireOperationLock,globalOptions){
+ const global=await (acquire===acquireOperationLock?acquireGlobalImageLock(globalOptions):acquire('nexus-application-images-v1',config,binding));
+ let local;
+ try{local=await acquire(project,config,binding);}catch(primary){try{await global();}catch(cleanup){throw new AggregateError([primary,cleanup],'Lock acquisition and cleanup failed');}throw primary;}
+ const check=()=>{global.check();local.check();};
+ const release=async()=>{
+  const errors=[];try{check();}catch(e){errors.push(e);}
+  for(const lock of [local,global])try{await lock();}catch(e){errors.push(e);}
+  if(errors.length)throw new AggregateError(errors,'Image/project lock cleanup failed');
+ };
+ release.check=check;release.inputs=local.inputs;release.helperPid=local.helperPid;release.helperPids=[global.helperPid,local.helperPid];return release;
+}
 export function runMigration(run,start){
  try{
   run(['stop','frontend','api']);
-  run(['up','-d','--wait','postgres']);
-  run(['up','--no-deps','--force-recreate','--abort-on-container-exit','--exit-code-from','migrate','migrate']);
-  if(start)run(['up','-d','--no-build','--no-deps','--wait','api','frontend']);
+  run(['up','-d','--no-build','--pull','never','--wait','postgres']);
+  run(['up','--no-build','--pull','never','--no-deps','--force-recreate','--abort-on-container-exit','--exit-code-from','migrate','migrate']);
+  if(start)run(['up','-d','--no-build','--pull','never','--no-deps','--wait','api','frontend']);
  }catch(error){
   // Also quiesce a partially started/unhealthy new API/frontend; never roll schema back.
   try{run(['stop','frontend','api']);}catch{console.error('Maintenance shutdown could not be verified; inspect this exact project before permitting traffic.');}

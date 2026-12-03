@@ -7,7 +7,7 @@ import {join,isAbsolute,basename,dirname} from 'node:path';
 import {composeEnvironment} from './production-environment.mjs';
 import {externalPath,loadBackupConfig,fail,hash,packTar,keyFingerprint,validatePlaintext,exactKeys,validateRecipientFingerprint} from './production-recovery.mjs';
 import {validateIncludes} from './production-includes.mjs';
-import {auditBackupCompose,auditBackupRuntime} from './production-backup-audit.mjs';
+import {auditBackupCompose,auditBackupRuntime,validRuntimeImageReference} from './production-backup-audit.mjs';
 import {matchingKeys} from './production-signing.mjs';
 import {snapshotKey,recheckKey} from './production-key-snapshot.mjs';
 import {artifactNames,validateMetadata,verifyEnvelope,verifyEnvelopeBytes,signEnvelope,readBoundedFile,maxCiphertextBytes} from './production-envelope.mjs';
@@ -100,7 +100,7 @@ export function backup({project,env,root,config,backupConfig,run=execute,now=()=
   for(const container of containers){
    const label=container.Config?.Labels,service=label?.['com.docker.compose.service'];
    if(label?.['com.docker.compose.project']!==project||!['api','postgres','frontend','migrate'].includes(service)||services.has(service)||!ids.includes(container.Id))fail();
-   if(container.Config.Image!==c.services[service].image||!/^sha256:[a-f0-9]{64}$/.test(container.Image))fail();
+   if(!validRuntimeImageReference(container,c.services[service].image))fail();
    if(service!=='postgres'&&label['org.opencontainers.image.revision']!==commit)fail();
    if(service!=='migrate')imageIds[service]=container.Image;
    if(service==='migrate'?(container.State.Status!=='exited'||container.State.ExitCode!==0):(container.State.Status!=='running'||(['api','postgres'].includes(service)&&container.State.Health?.Status!=='healthy')))fail();

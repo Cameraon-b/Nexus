@@ -195,7 +195,7 @@ public static class NexusOperationLock {
             // The named semaphore is a lifetime object, not a thread-owned mutex.
             // Duplicate a reference into the exact Node owner: helper death cannot
             // destroy the host-wide project identity while Node can still mutate.
-            global=CreateSemaphoreW(IntPtr.Zero,0,1,"Global\\NexusOperation-v2-"+WindowsIdentity.GetCurrent().User.Value+"-"+key);
+            global=CreateSemaphoreW(IntPtr.Zero,0,1,key=="a75aab7f68d99048c7bb3d12a93399269c8cc00189c8fb6d47f4c3f28693831e.lock"?"Global\\NexusApplicationImages-v1":"Global\\NexusOperation-v2-"+WindowsIdentity.GetCurrent().User.Value+"-"+key);
             int globalError=Marshal.GetLastWin32Error();Need(!global.IsInvalid);
             if(globalError==183)return "{\"status\":\"locked\"}";
             if(action=="acquire") {
@@ -254,7 +254,7 @@ public static class NexusOperationLock {
                 if(AfterAcquire!=null)AfterAcquire();
 #endif
                 acknowledged=true;
-                Console.Out.WriteLine("{\"status\":\"acquired\"}");Console.Out.Flush();
+                Console.Out.WriteLine(key=="a75aab7f68d99048c7bb3d12a93399269c8cc00189c8fb6d47f4c3f28693831e.lock"?"{\"status\":\"acquired\",\"nativeNamespace\":\"production-global\"}":"{\"status\":\"acquired\"}");Console.Out.Flush();
                 Need(Receive()=="{\"action\":\"release\"}");
                 Match(Information(configHandle,false),r["configIdentity"]);PrivateHandle(configHandle);
                 foreach(string p in paths)if(p==custody||p.StartsWith(custody+"\\",StringComparison.OrdinalIgnoreCase))PrivateHandle(directoryHandles[p]);

@@ -4,7 +4,7 @@
 
 **Repository state:** feature commit `d5cadeedd7b030273ca6c40b97cfb9593dc5a382` on `sprint-11-conversation-unread-state`, based on `c2093254ac520390a5a0f7ac32daf57150f56251`
 
-**Status:** Source/disposable evidence and independent source acceptance are recorded below. Cycle 4 corrected authenticated schema identity and modal response races. The source is committed on the feature branch, but the release-build bridge remains a deployment blocker. Not safe to deploy. Merge, real-database migration, Nora deployment, and main-branch publication remain pending.
+**Status:** Source/disposable evidence and independent source acceptance are recorded below. Cycle 4 corrected authenticated schema identity and modal response races. The source is committed on the feature branch. Deployment-enablement cycle 1 now implements the immutable application release bridge for independent review; live acceptance remains blocked. Not safe to deploy. Merge, real-database migration, Nora deployment, and main-branch publication remain pending.
 
 ## Goal and delivered scope
 
@@ -25,12 +25,12 @@ Section totals, timestamps, activity sorting, scroll-aware reading, manual “ma
 
 | State | Sprint 11 status |
 |---|---|
-| Source implementation | Present only on the uncommitted feature branch/worktree |
+| Source implementation | Feature source committed as `d5cadeedd7b030273ca6c40b97cfb9593dc5a382`; source acceptance docs committed as `b0f623d6c090441a934c104f5b7031f77a71ef1b`. Release-build bridge changes remain uncommitted on the bridge branch/worktree. |
 | Disposable PostgreSQL acceptance | Completed with unique `nexus_test_*` and `nexus_ui_test_*` databases |
 | Local protected `nexus` database | **Not migrated or mutated**; aggregate baseline remained unchanged |
 | Normal local UI/API | No Sprint 11 runtime installation was performed; existing processes were not used as migration evidence |
 | Nora production | **Not deployed**; it remains on the accepted Sprint 8 application image/commit `909cadc9edf6ff8484b8859b0f17ac9b0184a1c0` |
-| Git | No Sprint 11 commit, merge, Gitea push, or GitHub push has been performed |
+| Git | Sprint 11 source and source acceptance docs commits exist as identified above. No bridge commit, merge, or push is claimed; native Linux/real Docker acceptance and deployment remain pending. |
 
 Disposable verification proves the code and migration path; it is not authorization to alter either real database.
 
@@ -282,7 +282,7 @@ An earlier combined invocation of those six affected files without name filters 
 
 The **release-build bridge remains a deployment blocker**. Inspection of `production.mjs`, the closed candidate inventory and current custody/input machinery confirms the immutable operational candidate has no application source, while build still obtains Git HEAD/status and Compose context from that candidate root. Source-checkout mutation refuses. Adding a release-directory parameter or repeating Git/path checks would not stop same-user replacement during Docker consumption.
 
-A safe implementation needs separately authenticated read-only/content-addressed or descriptor-backed application release custody that pins every authorized public build input through consumption, with canonical non-reparse authorized ancestry, exact clean full-SHA validation, private-path exclusion and existing project-wide lifecycle locking across config/candidate paths. That is not a safe bounded pathname-only change. Per the explicit stop condition, no bridge, manual Docker workaround, speculative update commands, candidate-source copy, or lock/config relaxation was implemented. The exact accepted boundary is **verified source changes only, not a deployable Sprint 11 release**. No executable clean-Gitea → release-custody → candidate build/migrate/start Nora update procedure exists yet; deployment documentation states that refusal instead of inventing one.
+The historical review required separately authenticated read-only/content-addressed or descriptor-backed application release custody that pinned every authorized public build input through consumption, with canonical non-reparse authorized ancestry, exact clean full-SHA validation, private-path exclusion and project-wide lifecycle locking across config/candidate paths. That was not a safe bounded pathname-only change; the release bridge cycles below subsequently implemented the separate custody mechanism. Per the explicit stop condition, no bridge, manual Docker workaround, speculative update commands, candidate-source copy, or lock/config relaxation was implemented. At that historical checkpoint the accepted boundary was **verified source changes only, not a deployable Sprint 11 release**. No executable clean-Gitea → release-custody → candidate build/migrate/start Nora procedure existed then. The release bridge cycles below supersede that limitation; isolated/live acceptance is still pending.
 
 Focused preservation check: `node --test scripts/production-candidate-binding.test.mjs scripts/production-round14-inputs.test.mjs` — **41 passed**, including manifest identity/drift, reparse/hardlink and pinned private-input tests. This is existing custody preservation evidence, not proof of a release bridge; no C RED→GREEN implementation or live Docker proof is claimed.
 
@@ -357,4 +357,301 @@ Documentation RED: `node --test scripts/production-sprint11-docs.test.mjs` — *
 
 Cycle-4 files: `src/PersistentWorkspace.tsx`, `tests/unread-ui.spec.ts`, `scripts/production-aggregates.mjs`, `scripts/production-restore.mjs`, `scripts/production-backup.test.mjs`, `scripts/production-restore.test.mjs`, `scripts/production-sprint11-transition.test.mjs`, `scripts/production-sprint11-docs.test.mjs`, `scripts/fixtures/recovery.mjs`, new `scripts/fixtures/sprint11-identity.mjs`, `deployment/README.md`, and this log. Other pre-existing modified/untracked files were preserved.
 
-The two authorized source findings are resolved. Independent acceptance found no blocker, significant, minor, or optional source finding in the final acknowledgement correction; the source was committed as `d5cadeedd7b030273ca6c40b97cfb9593dc5a382`. Nora remains unsafe to deploy because the separately documented release-build bridge is unresolved. No merge, main-branch publication, real migration, image build, or deployment is implied.
+The two authorized source findings are resolved. Independent acceptance found no blocker, significant, minor, or optional source finding in the final acknowledgement correction; the source was committed as `d5cadeedd7b030273ca6c40b97cfb9593dc5a382`. At that historical checkpoint the release-build bridge was unresolved. The bridge implementation below supersedes that source limitation; Nora remains not deployed for Sprint 11, pending independent isolated/live acceptance. No merge, main-branch publication, real migration, image build, or deployment is implied.
+
+## Deployment enablement cycle 1 — immutable application release bridge
+
+This separately authorized cycle starts from source-acceptance commit `b0f623d6c090441a934c104f5b7031f77a71ef1b` on `sprint-11-release-build-bridge`. It supersedes the historical statements above that no executable bridge existed. The **immutable application release bridge** is now implemented for independent security/correctness review; **live acceptance remains blocked**. Sprint 11 is **not safe to deploy** until independent candidate/build/backup/migration/deployment acceptance. No live host operation occurred. No SSH, credentials/vault, real database/backup, candidate installation on a live host, live image build, commit, merge or push was performed. Public registration remains false. Application/API/frontend source was not changed, so no compile builds or application/backend/UI/live suites were run.
+
+### Implementation and custody
+
+- Release v1 is canonical bounded JSON from exact SHA-1 Git objects, bound by SHA-256 directory/marker/manifest identity. Construction requires exact expected full HEAD and clean index/worktree (including untracked files), and refuses assume-unchanged/skip-worktree flags. Git fsmonitor/untracked-cache shortcuts and replacement objects are disabled. Raw public commit, blobs and recursive Git trees are independently rehashed. Unsupported modes, symlinks/submodules, hardlinks, unsafe/case-alias paths, forbidden private/generated paths and size/count/depth limits refuse. No worktree source bytes, history, untracked/ignored data or private config is copied.
+- Installed release inventory is exactly `RELEASE_ID`, `MANIFEST.sha256`, `RELEASE.json`; existing incomplete/mismatched state is never repaired. Construction, packaging, empty-staging installation, verification and idempotence are distinct from operational-candidate custody. Existing read-only custody enforcement is reused, with its runtime modules included in the candidate inventory.
+- The candidate acquires its existing resident project lock before release verification and before the first Docker call. The full verified release stays in memory; deterministic ustar bytes feed both direct Docker builds over stdin, with exact tags/arguments/Dockerfiles and `--pull=false`. The executor retains no release/source pathname. Required inputs include the Sprint 11 migration. Replacing release JSON after verification cannot change consumed bytes. OCI revisions/image IDs are inspected; only public identities and fixed stage diagnostics are emitted. No Compose build, source Git command or failure-driven live-stack action occurs.
+- Release custody is symmetrically excluded from candidate, operational/private/config/secret/lock custody. Alternate candidate/config/release paths still contend on the same resident project lock. Migrate/start inspect exact local images before maintenance and every `up`, including migration, has `--no-build`.
+- Root/backend/deployment README boundaries now distinguish implementation from live completion. Deployment README provides the clean Gitea main → release package → new candidate package → independent trusted installer → separate `/srv/nexus/releases/<id>` → candidate build → existing approved backup/quiesce/migrate/start/smoke/rollback procedure. The historical dirty-build acceptance runner refuses before allocating secrets/resources; it is not a bridge bypass or current live evidence.
+
+### Exact RED→GREEN evidence (ignored `.local` logs)
+
+Initial vertical contract runs for release lifecycle, tar and build each failed **0 pass / 1 fail** on the intentionally absent corresponding implementation module: `bridge-release-red.log`, `bridge-tar-red.log`, `bridge-build-red.log`. Their initial GREEN runs were respectively **3/3**, **2/2**, **3/3**, before adding the later focused cases. This is import-level initial RED evidence, not a claim that each final case separately failed before implementation.
+
+Additional behavioral RED→GREEN slices:
+
+| Slice | RED | GREEN evidence |
+| --- | --- | --- |
+| Forbidden tracked cache/private paths | Missing expected exception for `.cache/input`, 0/1 | `bridge-bounds-green.log`, 4/4 at that stage |
+| Hidden dirty index flags | Missing expected exception for assume-unchanged, 0/1 | `bridge-index-green.log`, 1/1; skip-worktree also covered |
+| Tar directory bound | 2 passed / 1 failed: excessive required directories accepted | `bridge-tar-bounds-green.log`, 3/3 at that stage; decoded total also refuses |
+| Safe CLI diagnostics | 0/1: expected public API build-failure stage missing | `bridge-diagnostic-green.log`, 1/1; native resident lock, failed Docker, no success/stack actions and subsequent successful replacement test |
+| Known credential filenames | Missing expected exception for `.git-credentials`, 0/1 (`bridge-private-paths-red.log`) | Final focused GREEN below |
+| Current docs boundary | 1 passed / 6 failed (`bridge-docs-red.log`) | `bridge-docs-green.log`, 18/18 across four relevant docs suites |
+
+Final bounded commands:
+
+```sh
+node --test scripts/production-release.test.mjs scripts/production-release-tar.test.mjs scripts/production-release-build.test.mjs scripts/production-round12.test.mjs scripts/production-round14-builder.test.mjs scripts/production-round13-global.test.mjs scripts/production-sprint11-docs.test.mjs scripts/production-round14-docs.test.mjs scripts/production-readme-boundary.test.mjs scripts/production-review-docs.test.mjs
+node --test --test-name-pattern='start and standalone' scripts/production-corrections.test.mjs
+```
+
+Final results: **54/54** and **1/1**, no skips, recorded in `.local/bridge-focused-green.log` and `.local/bridge-migrate-green.log`. Coverage includes independent tar parsing, exact Git/tree/blob/commit identity, canonical mutation/limits, dirty/untracked/wrong-commit/index-flag refusal, SHA-256 Git-format refusal, executable modes, unsupported Git symlink/gitlink modes, hardlink/junction ancestry, closed read-only installed inventories, malformed empty-staging transport, stdin byte identity, release replacement, wrong tags/arguments/revisions, Docker failure, helper death gates before/after mutations, native alternate-path lock contention, no-build migration/start and candidate transport/inventory. CLI tests use fake Docker only; no Docker images were built. Native helper/custody integration was exercised on Windows; native Linux execution was not claimed or newly exercised.
+
+### Changed files, cleanup and review boundary
+
+New files:
+- `scripts/production-release.mjs`
+- `scripts/production-release-tar.mjs`
+- `scripts/production-release-build.mjs`
+- `scripts/production-release.test.mjs`
+- `scripts/production-release-tar.test.mjs`
+- `scripts/production-release-build.test.mjs`
+- `scripts/fixtures/release-build-preload.mjs`
+
+Modified files:
+- `scripts/production.mjs`
+- `scripts/production-lifecycle-options.mjs`
+- `scripts/production-operations.mjs`
+- `scripts/production-operation-outcome.mjs`
+- `scripts/production-candidate-inventory.mjs`
+- `scripts/production-corrections.test.mjs`
+- `scripts/production-round12.test.mjs`
+- `scripts/production-round13-global.test.mjs`
+- `scripts/production-round14-builder.test.mjs`
+- `scripts/production-sprint11-docs.test.mjs`
+- `scripts/test-production.mjs`
+- `README.md`, `backend/README.md`, `deployment/README.md`, this Sprint 11 log.
+
+All new/reused builder and lock fixtures for this run stayed under ignored repository-local `.local/release-bridge-tests`; synthetic read-only installs were relaxed only for teardown and removed. Only ignored evidence logs remain. `git diff --check` and whitespace checks for the explicit seven-file untracked inventory passed (informational LF/CRLF warnings only); inventory is `.local/bridge-untracked-inventory.log`. No secrets scan was run. No live host operation occurred.
+
+Per the brief, speculative same-privilege hostile-code/namespace/direct-Docker hardening remains deferred; no release-binding, verified-byte-consumption, custody/lock or no-build blocker is intentionally deferred. Replacement of the retired broad live acceptance harness and actual live approvals/operations are outside this focused tooling implementation. Source is suitable for independent security/correctness review, not a claim of independent acceptance, Nora deployment or Sprint 11 completion.
+
+## Release bridge remediation — cycle 2 of maximum 3
+
+Cycle-1 work is preserved on `sprint-11-release-build-bridge`. This is repository-only deployment-enablement remediation of the independent review findings, **not deployed** and not deployment approval. No SSH/scp, credentials, Nora access, real data/backup, live Docker build, commit, merge or push occurred. Executable transfer/installation commands below are documentation only; all newly installed synthetic candidates/releases/receipts remained inside ignored `.local/release-bridge-tests`.
+
+### Changes and causal coverage
+
+- **A:** `construct` authenticates canonical source/custody paths and refuses equality or containment in either direction before any Git read or install. Tests create actual ignored `releases`, `.local`, ignored child and `.git` custody (including a `.git` child), inverse containment and junction aliases. An injected Git runner records zero calls; inventories remain unchanged. Existing single-link/reparse checks remain.
+- **B:** Added `scripts/production-build-receipt.mjs`: exact canonical closed public JSON with SHA-256 directory/marker/manifest, bounded exact inventory, protected read-only single-link custody, deterministic no-clobber publication, replacement/ancestry checks and no private paths. Build supplies and verifies explicit revision/release/candidate/role labels for both exact IDs before publishing one completed receipt; partial frontend failure after API success publishes none and later start refuses. Receipt custody is explicit and separate from operational/private/release/source custody. Git ancestry and nonreceipt subtrees refuse without Git execution. The synthetic CLI preload ignores only the enclosing harness checkout to satisfy the mandated ignored-local-only test boundary; it still refuses nested synthetic source Git custody.
+- **B/global:** Host-wide native image namespace identity has no user/project/candidate/config/release/receipt-path component. Acquisition order is always global then project, retained through build/publication or receipt verification/Compose consumption; cleanup is reverse order and preserves primary errors. Different supported projects and alternate candidate/config/private custody paths contend. Both helpers gate mutations; CLI tests kill each helper independently. Explicit existing recovery tooling accepts the reserved global key with exact confirmation, without Docker activity.
+- **B/consumption:** Migrate/start require exact receipt path, authenticate candidate/commit/release/pair and inspect immutable IDs/labels before first stack mutation. Compose consumes an exact in-memory JSON override via stdin `-f -`, never an override pathname. All up steps include `--no-build --pull never`. The fixture replaces tags after inspection and emulates exact local ID resolution/deletion. Receipt replacement, absent ID, forged labels, wrong receipt provenance and lock/helper failures suppress success. Backup accepts exact-ID `Config.Image` only when equal to `container.Image`, retains public tags/commit and existing service/revision/backup/restore checks; a full stubbed producer test verifies signed public metadata and rejects ID/revision mismatch before publication.
+- **C:** Installed, manifest-bound read-only candidates invoke actual `production.mjs build`, `migrate` and `start` through the explicit test-only preload. Only Docker is faked; Windows custody/resident helpers are real. CLI tests assert pre-mutation receipt/ID checks, exact stdin bytes, no mutable override path, no Git/Compose build/pull/implicit build, no completed receipt on partial build, alternate-project exclusion and no success on failure. Source-text inventory checks remain supplementary.
+- **D:** `deployment/release-bridge-procedure.md` replaces the POSIX-only Reeba sketch with exact PowerShell fetch/switch/clean/full-commit checks, construct/verify/package, bounded two-package staging, SHA-256/ID verification and variable-safe scp. Bash specifies approved Nora roots, independent bootstrap closure, protected install/verify, validated variables, receipt capture/verification and exact receipt migrate/start. PowerShell AST and Bash syntax are parsed without executing operations. Older authoritative mutable-tag/no-receipt examples were removed; historical missing-bridge statements are past-tense/superseded. Live/isolated acceptance is still pending.
+
+### RED → GREEN evidence (focused only)
+
+Initial causal RED commands:
+
+```sh
+node --test --test-name-pattern='containment before' scripts/production-release.test.mjs
+node --test scripts/production-cycle2.test.mjs
+```
+
+`.local/cycle2-overlap-red.log`: missing expected rejection before installation. `.local/cycle2-receipt-red.log`: every-up test failed because `--pull never` was absent. The containment and migration changes made these green.
+
+Additional explicit regression probes temporarily reintroduced the old revision-label/tag-only inspection, tag-only runtime audit, tag consumption, project-derived image exclusion, or POSIX Reeba assignment, respectively. Each focused test failed causally; each probe was reverted before the final green run. These are regression-baseline probes, not a claim that all tests were written before all implementation changes:
+
+```sh
+node --test --test-name-pattern='exact receipt authorizes' scripts/production-cycle2.test.mjs
+node --test --test-name-pattern='cycle2 backup accepts' scripts/production-backup.test.mjs
+node --test --test-name-pattern='installed read-only' scripts/production-release-build.test.mjs
+node --test --test-name-pattern='CLI holds native resident locks' scripts/production-release-build.test.mjs
+node --test scripts/production-cycle2-docs.test.mjs
+```
+
+RED logs: `.local/cycle2-provenance-red.log` (matching revision without receipt accepted), `.local/cycle2-audit-red.log` (valid exact-ID runtime rejected), `.local/cycle2-cli-consumption-red.log` (retagged images changed tag consumption), `.local/cycle2-global-red.log` (different project's CLI build incorrectly succeeded while owner retained exclusion), `.local/cycle2-docs-red.log` (POSIX assignment refused). An early installed-CLI harness iteration also corrected its expected generic lock-held diagnostic; that assertion mismatch is not counted as a product-blocker RED.
+
+Final focused GREEN command:
+
+```sh
+node --test --test-concurrency=1 scripts/production-release.test.mjs scripts/production-release-tar.test.mjs scripts/production-release-build.test.mjs scripts/production-cycle2.test.mjs scripts/production-cycle2-docs.test.mjs scripts/production-sprint11-docs.test.mjs scripts/production-backup.test.mjs scripts/production-round13-global.test.mjs scripts/production-round14-lifetime.test.mjs scripts/production-round14-builder.test.mjs scripts/production-corrections.test.mjs
+```
+
+Result: **93 tests, 89 passed, 4 existing Linux-only helper cases skipped, 0 failed**, `.local/cycle2-final-focused.log`. The skipped cases are real-Linux production-env replacement/in-place mutation at config/stop; Windows native fixture coverage is not Linux acceptance. POSIX helper syntax was compiled without execution using `python -c "from pathlib import Path; compile(Path('scripts/posix-operation-lock.py').read_text(), 'scripts/posix-operation-lock.py', 'exec'); print('POSIX helper syntax OK')"`.
+
+After removing the remaining stale example shapes, documentation regression GREEN:
+
+```sh
+node --test scripts/production-cycle2-docs.test.mjs scripts/production-sprint11-docs.test.mjs scripts/production-round14-docs.test.mjs scripts/production-readme-boundary.test.mjs scripts/production-review-docs.test.mjs
+```
+
+Result: **20/20**, `.local/cycle2-docs-green.log`. No broad application/frontend/backend/Playwright/live suite was run.
+
+### Safety inventory and remaining acceptance
+
+`git diff --check` passed (informational LF/CRLF warnings only), recorded in `.local/cycle2-diff-check.log`. `git ls-files --others --exclude-standard` explicitly inventoried **11** untracked public repository files in `.local/cycle2-untracked-inventory.log`: the seven preserved cycle-1 additions plus the receipt module, two cycle-2 tests and the executable procedure. `python .local/cycle2-safety-scan.py` checked all tracked added lines and every inventoried untracked file: **zero high-signal credential/private-key findings and zero untracked whitespace findings**, `.local/cycle2-secret-scan.log`. The scan reports locations/counts, never matching bytes; it does not read private ignored custody. No real candidate was installed outside ignored `.local`.
+
+**Source is ready for the final independent security/correctness review, not deployment approval.** Native Linux/helper and real isolated Docker/Compose acceptance (including exact-ID stdin consumption), independently rebuilt/approved candidate/release, backup/producer transition and separately authorized Nora migration/deployment/live smoke/rollback acceptance remain pending. Sprint 11 is not deployed and not claimed complete.
+
+## Release bridge remediation — cycle 3 of maximum 3
+
+Repository-only on `sprint-11-release-build-bridge`; cycles 1–2 above are preserved historical evidence, not final acceptance of this pass. No SSH, Nora access, credentials, real data/backup, live images, commit, merge or push. No application/Playwright suite.
+
+### Implemented remediation
+
+- Global image/project acquisition now first binds one fixed OS-account durable state root, independent of all installation/config/project/release/receipt custody. Linux uses the real passwd home; Windows uses the LocalApplicationData known folder. Production argv/config/environment cannot supply the direct-unit root/namespace seam. Existing global-key `recover-operation-lock` confirmation now routes to this same fixed root, reusing resident native semaphore/socket, process-start identity and handle-relative stale-lock recovery. Private roots are never logged.
+- Completed receipts stage fsynced bytes and public owner metadata in private same-filesystem siblings, verify protected complete bytes, then publish with no-clobber rename (Linux requires `renameat2`, without fallback). Exceptions clean only recorded owned identities and preserve primary plus cleanup uncertainty. Crashes do not enter final inventory or block an exact retry. At 32 stage names new staging refuses; explicit `production-receipt-stage.mjs` retirement holds the canonical global lock, requires exact leaf confirmation and positive original PID/start absence, and preserves malformed/live/populated state.
+- Installed CLI tests use bounded asynchronous run-owned launchers, record PID/start identity, kill the exact tree only, await close/output, and clean exact read-only fixtures in `finally`. Unit/global tests use unique direct-API namespaces; the full bridge command is serial. A forced timeout after both helpers acquire proves their absence, explicit recovery of exact owned evidence and an immediate successful second build.
+- Runbook is split into Nora pre-transfer (empty private stage/public ready marker), Reeba exact-two-file transfer, and Nora post-transfer (single-link regular files, hashes/IDs, install/verify, success-only exact stage cleanup). Behavioral adapters execute real Bash control flow/inventory/hashing and PowerShell transfer arguments; only Git Bash's NTFS private-mode query and installation/transport commands are adapted. Native Linux permissions remain pending.
+
+### Causal RED → GREEN and lifecycle observations
+
+`node --test --test-concurrency=1 scripts/production-cycle3-receipt.test.mjs` initially failed **1/2** with missing expected boundary exception against direct-final installation (`.local/cycle3-receipt-red.log`); staged-boundary tests then passed. Later cases include actual abrupt installer exit, concurrent convergence, empty-final no-clobber, live/malformed retirement refusal and cleanup uncertainty preservation.
+
+The global regression probe temporarily restored custody-local image acquisition, then ran `node --test --test-concurrency=1 --test-name-pattern='dead global owner' scripts/production-cycle3-global.test.mjs`: **0 passed, 1 failed, 1 Linux skip**, missing expected live-owner recovery refusal (`.local/cycle3-global-red.log`). Probe reverted. The restored implementation tests owner death from synthetic custody A, alternate project/candidate/config B refusing durable evidence, exact recovery and B success, plus malformed state and argv/environment non-redirection.
+
+The runbook regression probe temporarily restored the old requirement for two packages in pre-transfer, then ran `node --test scripts/production-cycle3-runbook.test.mjs`: **0 passed, 1 failed** (`.local/cycle3-runbook-red.log`); probe reverted. The behavioral test also verifies premature post-transfer, corrupt hashes and unexpected inventory retain staging.
+
+The first installed harness run exposed a fast-exit identity-query race (**1 passed, 1 failed**, `.local/cycle3-installed-first.log`), corrected by draining already-exited child pipes. A subsequent outer 300-second harness budget expired during the second long test; an OS process audit proved zero remaining helpers/CLI processes and only the exact recorded run-owned `build-WAFrQl` synthetic fixture was relaxed/removed. This is recorded as a failed validation attempt, not hidden green evidence. With a sufficient outer budget, the exact installed-build, migrate/start and forced-timeout regression command passed **3/3**, no skips (`.local/cycle3-installed-green.log`, 389967.621 ms). The two original installed tests themselves passed from zero-state baseline. The forced-timeout regression is new coverage, not a claim of a pre-change causal RED for every lifecycle failure mode.
+
+### Final focused validation
+
+The one full bridge-focused command was run sequentially, with zero current-run state verified first (`.local/cycle3-state-before.log`):
+
+```sh
+node --test --test-concurrency=1 scripts/production-release.test.mjs scripts/production-release-tar.test.mjs scripts/production-release-build.test.mjs scripts/production-cycle2.test.mjs scripts/production-cycle2-docs.test.mjs scripts/production-cycle3-global.test.mjs scripts/production-cycle3-receipt.test.mjs scripts/production-cycle3-runbook.test.mjs scripts/production-sprint11-docs.test.mjs scripts/production-backup.test.mjs scripts/production-round12.test.mjs scripts/production-round13-global.test.mjs scripts/production-round14-lifetime.test.mjs scripts/production-round14-builder.test.mjs scripts/production-corrections.test.mjs scripts/production-round14-docs.test.mjs scripts/production-readme-boundary.test.mjs scripts/production-review-docs.test.mjs
+```
+
+Result: **133 tests, 125 passed, 3 failed, 5 skipped**, 603056.3731 ms (`.local/cycle3-final-focused.log`). All three failures were stale Round-12 build/migrate/start option fixtures missing cycle-2 mandatory receipt arguments; these fixtures were corrected without weakening production parsing. The correction-only command `node --test --test-concurrency=1 scripts/production-round12.test.mjs` then passed **17/17**, no skips (`.local/cycle3-round12-correction-green.log`). **The full command was not repeated**, respecting the one-full-run boundary; the combined evidence is not represented as a green full rerun. The five skips are four existing real-Linux backup/env-helper cases and the new Linux global-owner/death/recovery case, all retained for later Linux execution.
+
+The complete run passed both installed build and migrate/start cases, forced-timeout cleanup/retry, global death/alternate custody/recovery, receipt boundary/abrupt/concurrent/no-clobber/retirement, release/tar/build, backup compatibility and runbook behavior. Before/after audits prove zero current-run helpers, project/global locks, fixture children and stages in the isolated namespaces. Two unrelated preexisting historical lifetime fixture roots under `artifacts/` were detected, inventoried by identity and preserved unchanged; no claim is made that historical artifacts globally are empty. Current lifetime fixtures were moved into the isolated `.local/release-bridge-tests` namespace. No foreign process or custody was killed/deleted. The native helper process audit had zero matches; no concurrent reviewer/test process was used.
+
+Syntax checks passed for **37 changed/new JS modules**, the Python helper and **2 PowerShell files** (`.local/cycle3-syntax.log`); behavioral docs tests also parse the Bash/PowerShell blocks. `git diff --check` passed. The explicit inventory contains **19 untracked public repository files**, preserving prior additions; the added-line/untracked scan reports **zero high-signal credential/private-key findings and zero untracked whitespace findings**. Evidence: `.local/cycle3-diff-check.log`, `.local/cycle3-untracked-inventory.log` and `.local/cycle3-secret-scan.log`. The corrected Round-12 JS file also passed `node --check` after its narrow rerun.
+
+**Not safe to claim final independent acceptance:** the only full-run result contains three failures, despite the subsequent narrow fixture correction passing. Independent review must evaluate the code and evidence rather than infer a green full rerun. Native Linux/helper, real isolated Docker/Compose, independently rebuilt candidate/release, backup/producer transition and separately authorized Nora deployment/live smoke/rollback acceptance remain pending. No live operation, commit, merge or push occurred.
+
+## Release bridge remediation — owner-authorized bounded cycle 4
+
+Cameron authorized this additional cycle after cycles 1–3; their changes and evidence above are preserved. Work remained repository-only on `sprint-11-release-build-bridge`. No SSH/Nora access, credential use, real data/backup, live images, commit, merge or push. No application/backend/UI/browser suite ran.
+
+### Four corrections
+
+- Linux identity, receipt no-replace publication, receipt/candidate ACL inspection and the resident lock helper share fixed `/usr/bin/python3` validation. The executable must itself be canonical, regular, root-owned, non-symlink, appropriately executable/non-writable, with trusted canonical system ancestry. No production argv/env/config interpreter selection exists. Account home comes from passwd for matching real/effective UID, with canonical directory/result validation and generic diagnostics. A normal distribution symlink intentionally refuses: reviewed Nora provisioning is a remaining acceptance prerequisite, not permission to weaken validation.
+- Ordinary unit locks keep random namespaces. A new serial exact-production-native acceptance test redirects only synthetic durable custody through a direct API seam. It inspects real production evidence/native ownership before mutation, asserts the helper production-branch marker and actual reserved native object, proves live exclusion/recovery refusal, exact tree death, retained durable evidence blocking alternate project custody, reviewed recovery and reacquisition. Production CLI redirection attempts refuse before locking. Final cleanup removes only the unique test fixture after exact owner/helper absence.
+- Live receipt custody is audited during installation and every bind/verify/retire: canonical non-reparse ancestry, private current-account root and staging parent, trusted non-writable higher ancestry, no Linux POSIX ACL aliases, protected exact Windows ACL policy, and immutable/read-only finals. Root/staging parent stay private writable; finals remain Linux 0500/0400 or Windows protected read/execute with SYSTEM/Administrators administrative control. Bound identities reject replacement. A test-only loader excludes enclosing harness ancestors only after auditing the actual synthetic root/parent; it is excluded from installed inventory. Existing receipt fixtures explicitly establish private synthetic custody rather than relying on inherited checkout ACLs.
+- Retirement now uses `finishOperation`: the original retirement error/classification remains primary, release uncertainty remains secondary, and either prevents success. Tests assert all operation/release combinations, exact error order/classification, cleanup diagnostics and no success output on uncertainty.
+
+### Causal RED → GREEN evidence
+
+Exact new-test commands (run from `C:/Nexus`):
+
+```text
+node --test scripts/production-cycle4-interpreter.test.mjs
+node --test --test-concurrency=1 scripts/production-cycle4-global.test.mjs
+node --import ./scripts/fixtures/receipt-test-preload.mjs --test --test-concurrency=1 scripts/production-cycle4-security.test.mjs
+node --test scripts/production-cycle4-docs.test.mjs
+```
+
+Interpreter RED: missing fixed validator (`.local/bridge-cycle4-interpreter-red.log`); subsequent metadata/result seam tests GREEN. Real Linux PATH/HOME/XDG poisoning, fixed-helper home resolution and no-replace tests are present but **not executed on this Windows host**. Global initial RED rejected the missing exact-namespace seam; a second causal control temporarily routed the exact key through the old nonproduction native branch: `.local/bridge-cycle4-native-branch-red.log` fails specifically **Production-only native branch not reached**. Restoring the reserved branch makes the same test GREEN; source-text search is not the oracle.
+
+Security initial harness iterations encountered PowerShell privilege/protection-array issues; these are **not counted as causal product RED**. The corrected `.local/bridge-cycle4-causal-security-red.log` uses a temporarily omitted custody audit and the former plain `finally` release: **3 failures**, specifically accepted broad root/extra read ACL and lost primary error on dual failure. Restoring the custody audit/outcome pattern makes those exact cases GREEN. Temporary controls are removed. Docs RED identified the absent interpreter/custody contract (`.local/bridge-cycle4-docs-red.log`), then GREEN after the runbook correction.
+
+Combined targeted GREEN command:
+
+```text
+node --import ./scripts/fixtures/receipt-test-preload.mjs --test --test-concurrency=1 scripts/production-cycle4-security.test.mjs scripts/production-cycle4-interpreter.test.mjs scripts/production-cycle4-global.test.mjs scripts/production-cycle4-docs.test.mjs scripts/production-cycle2-docs.test.mjs scripts/production-cycle3-runbook.test.mjs scripts/production-sprint11-docs.test.mjs
+```
+
+**27 tests: 23 passed, 0 failed, 4 explicit skips**, `.local/bridge-cycle4-targeted-green.log`. The skips are three Linux cases and Windows foreign-owner reassignment (token returns 1307; privileged acceptance required). Real Windows broad read/write ACL, inheritance, writable-final and junction tests passed. Linux owner reassignment runs when privileged; Linux ACL acceptance requires `setfacl`.
+
+Receipt/atomicity targeted command `node --import ./scripts/fixtures/receipt-test-preload.mjs --test --test-concurrency=1 scripts/production-cycle3-receipt.test.mjs scripts/production-cycle2.test.mjs` passed 10/11 initially; abrupt-child test exposed a test-loader Windows file-URL issue, then `node --import ./scripts/fixtures/receipt-test-preload.mjs --test --test-name-pattern='abrupt installer' scripts/production-cycle3-receipt.test.mjs` passed after correction. The full closeout below subsequently passes both complete files.
+
+Installed-candidate targeted command `node --import ./scripts/fixtures/receipt-test-preload.mjs --test --test-concurrency=1 scripts/production-release-build.test.mjs` passed its first three cases, then the external 600-second command timeout interrupted it. Exact recorded owner/helper absence was positively verified before removing only `build-IcBKeu` synthetic custody (`.local/bridge-cycle4-timeout-cleanup.log`). No foreign process was killed. The remaining focused command passed:
+
+```text
+node --import ./scripts/fixtures/receipt-test-preload.mjs --test --test-concurrency=1 --test-name-pattern='timed-out installed|alternate candidate|migration/start preflight|wrong commit/tag|closed build option' scripts/production-release-build.test.mjs
+```
+
+Evidence: `.local/bridge-cycle4-installed-first.log`, `.local/bridge-cycle4-installed-remainder-green.log`. An initial closeout preflight audit matched its own inspection command; it was corrected to exclude its own PID **before any closeout tests started**.
+
+### Single sequential bridge-focused closeout
+
+```text
+node --import ./scripts/fixtures/receipt-test-preload.mjs --test --test-concurrency=1 scripts/production-cycle4-interpreter.test.mjs scripts/production-cycle4-global.test.mjs scripts/production-cycle4-security.test.mjs scripts/production-cycle4-docs.test.mjs scripts/production-release.test.mjs scripts/production-release-tar.test.mjs scripts/production-release-build.test.mjs scripts/production-cycle2.test.mjs scripts/production-cycle2-docs.test.mjs scripts/production-cycle3-global.test.mjs scripts/production-cycle3-receipt.test.mjs scripts/production-cycle3-runbook.test.mjs scripts/production-sprint11-docs.test.mjs scripts/production-round14-custody.test.mjs
+```
+
+**64 tests: 59 passed, 0 failed, 5 skipped**, 760343.5843 ms, `.local/bridge-cycle4-closeout.log`. Four skips are Linux-only (including the preserved cycle-3 global case); one is privileged Windows foreign-owner reassignment. This single complete run is GREEN; it is not native Linux or real Docker acceptance. Docker remains stubbed in installed-candidate tests; native Windows helpers/ACLs are real.
+
+Before/after commands `node .local/bridge-cycle4-state-audit.mjs` and `node .local/cycle3-state-audit.mjs after` passed (`.local/bridge-cycle4-closeout-before.log`, `.local/bridge-cycle4-closeout-after.log`): **zero current-run helpers, project/global locks, fixture children or receipt stages**. Empty ignored namespace parents remain. Two unrelated historical artifact roots retain their prior identities and were not swept. No claim is made that all historical artifacts globally are empty.
+
+Syntax: `node --check` on **21 cycle-4 affected JS files**, Python `ast.parse` on `scripts/posix-operation-lock.py` (no pycache), and PowerShell `Parser.ParseFile` on `scripts/windows-operation-lock.ps1` passed (`.local/bridge-cycle4-syntax.log`). Native tests also compile the helper's C# and docs tests parse PowerShell/Bash blocks. `git diff --check`, explicit `git ls-files --others --exclude-standard` inventory and tracked-added/untracked high-signal secret/whitespace scan passed: **27 explicit untracked public files, zero high-signal credential/private-key findings, zero untracked whitespace findings**. Evidence: `.local/bridge-cycle4-diff-check.log`, `.local/bridge-cycle4-untracked-inventory.log`, `.local/bridge-cycle4-secret-scan.log`. After this log update, only the affected documentation tests were rerun: `node --test --test-concurrency=1 scripts/production-cycle4-docs.test.mjs scripts/production-sprint11-docs.test.mjs`, **8/8 passed** (`.local/bridge-cycle4-log-docs-green.log`); the bridge closeout was not repeated.
+
+**Source safe for final independent review**, not independently accepted and **not safe to deploy**. Remaining gates, in order: **source independent review → native Linux/real Docker isolated acceptance** (including the fixed regular interpreter contract, real helper/PATH/receipt mode/ACL tests, independent candidate/release rebuild and privileged Windows owner-mismatch check) **→ separately approved live backup/migration/deployment** with producer-transition, smoke and rollback evidence. No live operation or git publication occurred.
+
+## Cycle 4 scoped acceptance correction — atomic release and real bootstrap
+
+This is a correction within the owner-authorized final cycle, not a new remediation cycle. All prior bridge work is preserved. The runtime/Git matrix now distinguishes feature source commit `d5cadeedd7b030273ca6c40b97cfb9593dc5a382` and source acceptance docs commit `b0f623d6c090441a934c104f5b7031f77a71ef1b` from the **uncommitted bridge**. Nora remains on the accepted old application image; no deployment is implied.
+
+### RED → GREEN
+
+- **Atomic application release:** `.local/cycle4-acceptance-release-red.log` records the new boundary test failing with “Missing expected exception” against the direct-to-final installer. `installRelease()` now writes exact fsynced members into a unique private same-filesystem sibling, applies release custody, fully verifies, and publishes with the fixed validated Linux `/usr/bin/python3` renameat2(RENAME_NOREPLACE) path or native Windows no-replace rename. No final ID directory is created before publication. Exact existing finals verify bytes/custody; mismatched finals refuse. Normal errors clean only recorded identities; cleanup uncertainty is aggregated with the primary error. Eight boundaries (owner, each of three members, custody, verification, before publication, after publication) are fault-injected and separately interrupted with abrupt process exit (no finally cleanup). Retry succeeds, final inventory contains only complete releases, identical concurrent installers converge, competing empty/mismatched finals are not overwritten, and no run-owned residue remains. At 32 sibling names staging refuses. Explicit `retire-stage` requires exact leaf confirmation, positive original PID/start absence, exact identities, protected ownership and closed partial bytes; malformed/live/populated evidence is retained.
+- **Real empty-staging bootstrap:** `.local/cycle4-acceptance-bootstrap-red.log` records the real CLI failing with **ERR_MODULE_NOT_FOUND** for `production-system-python.mjs` when copying only the formerly documented closure. The runbook and closed assertions now enumerate **six** bootstrap files including that module. The behavioral test copies only those documented files to a genuinely empty directory and invokes the actual CLI, with no shell installer function, preload or module stub. Its synthetic package contains deliberately non-executable public member bytes, so it cannot self-bootstrap. Installation and read-only verification succeed; imports are confined to builtins/the six-file closure, bootstrap inventory has no extra files, installed bytes and identities/mode/mtime/ctime are unchanged by verification, and exact fixture cleanup passes.
+- **Documentation:** the source/runtime/Git matrix is corrected and regression-tested; no bridge commit, merge, native acceptance, real Docker acceptance or deployment is claimed.
+
+Focused command only (no application suite or bridge closeout repeat):
+
+```text
+node --test scripts/production-release.test.mjs scripts/production-cycle4-release-atomic.test.mjs scripts/production-cycle4-bootstrap.test.mjs scripts/production-cycle3-runbook.test.mjs scripts/production-cycle2-docs.test.mjs scripts/production-cycle4-docs.test.mjs scripts/production-sprint11-docs.test.mjs
+```
+
+**24/24 passed, zero skips**, 50077.3856 ms (`.local/cycle4-acceptance-focused-green.log`). The initial new-test-only GREEN was **5/5** (`.local/cycle4-acceptance-green.log`). Execution is Windows with real native filesystem/ACL/process checks; Linux publication code is not newly accepted by these Windows results. Native Linux/real Docker gates remain pending.
+
+Pre-test process inspection found no independently running prior bridge test process; unrelated gateways/editor/browser test-server processes were left untouched. Five changed/new JS files pass `node --check`; `git diff --check` passes (informational CRLF warnings only). Nonignored modified/untracked files pass the high-confidence private-key/token scan. Explicit inventory records **30 untracked public files**, including preserved bridge files (`.local/cycle4-acceptance-inventory.log`, `.local/cycle4-acceptance-untracked.log`, `.local/cycle4-acceptance-hygiene.log`, `.local/cycle4-acceptance-secret-scan.log`). Exact zero-state checks pass for correction release/bootstrap stages, helpers/children and fixtures, plus the prior bridge project/global namespaces; the two unrelated historical artifact roots retain their recorded identities (`.local/cycle4-acceptance-state.log`). Empty ignored namespace parents and evidence logs remain intentionally. No foreign evidence was deleted.
+
+**Safe for focused independent rereview; not safe to deploy.** Native Linux/real Docker isolated acceptance and separately approved live gates remain pending. No SSH, Nora access, real image build, real data mutation, repository commit, merge or push occurred.
+
+## Cycle 4 final focused custody/bootstrap correction
+
+This supersedes the preceding pathname-publication and ambiguous bootstrap-mode acceptance claims, not the accepted bridge work. Only the three final rereview blockers were addressed; no bridge closeout/application suite or live operation was repeated.
+
+### RED → GREEN and scope of evidence
+
+- **Custody-bound publication:** the supplied independent rereview's RED was replacement of an approved release/receipt directory at the rename boundary, followed by publication into its replacement and false success. Both installers now call `publishDirectoryNoReplace(stage,custody,id,expectedBinding)` from `scripts/production-directory-publication.mjs`. Initial custody/ancestor identities survive staging, publication and final verification. Linux uses only the fixed validated system interpreter, opens/rechecks ancestor, source-wrapper and target directory identities (device/inode/mode/uid/gid), and invokes `renameat2(RENAME_NOREPLACE)` relative to held dirfds. Windows uses the fixed `scripts/windows-directory-publication.ps1` transaction: canonical non-reparse native handles, stable volume/file IDs and owner/ACL snapshots, no-delete sharing on wrapper/target/ancestors, and native no-replace `NtSetInformationFile` with the **held target directory handle**, not a pathname destination. The source directory is renamed by handle. Final identity/ACL and original binding are rechecked before success; neither installer falls back to pathname rename. Cleanup refuses changed custody/ancestry rather than traversing replacement evidence. The two new production modules are in the closed candidate inventory; the bootstrap closure remains six files.
+- **Causal tests:** real installer callbacks replace custody and an ancestor immediately before helper publication and after publication; errors retain exact original staged/final bytes, owner metadata and replacement evidence without false success. Direct fixed-helper source seams coordinate post-bind replacement attempts using real Windows handles/file IDs and, on Linux only, real dirfds. Replacement before native validation refuses; post-bind replacement is blocked or publication can only reach the held original identity with changed-binding success refused. Native-helper tests audit protected disposable custody; a clearly labeled test-only seam skips ACL auditing of the broad enclosing checkout, while retaining its real handles/canonical paths/file IDs. This is not evidence that production permits broad writable ancestors. Intermediate RED logs include `.local/custody-final-initial.log` and `.local/custody-final-publication-green-attempt.log`; these are development failures, not a rerun of the supplied original exploit. Final GREEN commands/results are below.
+- **Two bootstrap modes:** executable `accepted-candidate` inputs require the exact full ID/path and invoke real `verify --candidate`. Executable `verified-closure` inputs require the exact six-file directory, an external separately authenticated SHA-256 list and its separately authenticated digest; an independent verifier checks canonical disjoint inputs, inventory, ownership/link type and every hash before read-only protection. It never candidate-verifies the standalone closure. Mixed/missing/unknown inputs refuse. Only successful verification selects `BOOTSTRAP_CLI`; post-transfer repeats the selected verifier immediately before real installation. Behavioral tests start with empty transfer staging, execute both modes and the real installer, reject wrong candidate ID, missing/extra/mutated closure members and incoming-package manifests/closure directories, and prove incoming packages do not change bootstrap files. Windows uses explicitly labeled Git Bash/native Python path/uid adapters; POSIX ownership/chmod acceptance still needs Linux.
+- **Isolated bootstrap custody:** removed the repository custody import/call. Immediately after the isolated real CLI reports installation, the test imports only the isolated closure's **verify-only** custody module. It then proves isolated CLI verify does not change any file bytes or directory/file identity, owner/mode/timestamps, or Windows ACL snapshots. The former repository call was already verify-only by default; no claim is made that it actually repaired custody. Honest mutation evidence deliberately removes installer protection **and its own follow-up verification**, simulates reported success, and proves the immediate custody assertion fails before any repair or subsequent CLI verify. `.local/custody-final-bootstrap-red.log` is a pre-change baseline PASS, not custody RED evidence; the explicit mutation is the omission-detection evidence.
+
+Focused commands:
+
+```text
+node --import ./scripts/fixtures/receipt-test-preload.mjs --test scripts/production-custody-final-publication.test.mjs scripts/production-cycle3-receipt.test.mjs scripts/production-cycle4-release-atomic.test.mjs
+node --test scripts/production-custody-final-runbook.test.mjs scripts/production-cycle3-runbook.test.mjs scripts/production-cycle4-bootstrap.test.mjs scripts/production-cycle4-docs.test.mjs scripts/production-cycle2-docs.test.mjs scripts/production-sprint11-docs.test.mjs
+```
+
+The publication/atomic regression run passed **17 tests, 4 Linux-only skips**, zero failures (`.local/custody-final-publication-green.log`). The bootstrap/mode/docs run passed **16/16, zero skips** (`.local/custody-final-bootstrap-green.log`). The final native causal-only rerun passed **12 tests, 4 Linux-only skips**, zero failures (`.local/custody-final-native-final.log`); it includes the subsequent post-publication replacement assertions. The final affected docs-only check passed **9/9** (`.local/custody-final-docs-final.log`). These are Windows results, not native Linux acceptance. Real Docker, native Linux and separately authorized live gates remain pending.
+
+Syntax checks cover ten affected JavaScript modules, the embedded Linux helper (`ast.parse`, no pycache) and the fixed PowerShell helper (parser plus native C# compilation in tests). `git diff --check`, explicit untracked inventory and added-line/all-untracked high-signal credential/private-key and whitespace scan pass; evidence is `.local/custody-final-{syntax,diff-check,untracked-inventory,secret-scan}.log`. The inventory preserves existing work and records 34 untracked public files; the scan reports zero findings. Fixture after-hooks and `.local/custody-final-state.log` confirm all six correction staging roots empty and zero run-owned processes. Only ignored evidence logs/empty namespace parents remain; no foreign state is removed.
+
+**Safe for one final focused independent rereview; not safe to deploy.** No SSH, Nora/credential access, real Docker/data/backup operation, commit, merge or push occurred. Native Linux/real Docker/live acceptance is explicitly still pending.
+
+## Final-cycle Windows publication fixture correction
+
+This fixture-only correction supersedes the preceding publication/atomic GREEN totals and causal acceptance claim: the earlier installer fixtures could fail in `bindDirectory()` before reaching their intended callback. The accepted bootstrap/runbook correction and all production files are unchanged by this correction. No broad bridge/application suite, SSH, Docker, commit or live operation was performed.
+
+`scripts/fixtures/protected-publication-root.mjs` is the shared synthetic protected-root helper. It permits ACL changes only within recognized random disposable roots under ignored `C:/Nexus/.local`, verifies canonical non-reparse directory identities, and sets current-owner, protected, private inheritable ACLs on every synthetic ancestor through the requested leaf. It does not alter the checkout, `.local`, namespace parent or other enclosing ancestors. The existing direct-test loader now uses this helper to trim the publication binding chain at the exact synthetic root, rather than rewriting the native helper to bypass ancestor ACL checks. The production binder and fixed native helper remain unchanged; every directory in the synthetic binding is genuinely audited. This loader is imported only by test code/preload, including owned installer children; production CLI/argv/env has no selector for it. The existing receipt-custody test accommodation remains separate and unchanged. This is not production acceptance of broad enclosing ancestry.
+
+All four affected files use the helper. Installer replacement tests prove the requested callback was reached, capture original identity and exact owner/member bytes before mutation, record the replacement attempt, require installer refusal, and verify original identity, exact staged/final inventory and untouched replacement evidence after cleanup refusal. They recover original names while preserving replacement evidence before exact fixture teardown. Native Windows tests retain real handles/file IDs and explicitly require the held-boundary replacement attempt; publication is blocked from redirection or reaches only the original identity. A control deliberately throws at `owner` before `rename`: although an installer exception occurs, the same causal acceptance gate fails with `boundary callback not reached`. Competing-final tests also explicitly assert the rename callback. Linux native test bodies and skip conditions are unchanged.
+
+Two initial ACL-construction attempts failed during fixture setup (each **18 reported tests: 0 passed, 14 failed including the after-hook, 4 Linux skips**). These are fixture failures, not product RED. Logs: `.local/publication-fixture-production-custody-final-publication.log` and `.local/publication-fixture-publication-second.log`. Each created exactly 13 known synthetic roots before setup returned; their exact layout and evidence bytes were checked, then only those roots were recovered/removed (`.local/publication-fixture-setup-recovery.log`). The correction uses the existing directory security descriptor and persists only modified access rules, avoiding unavailable owner/SACL privileges. Subsequent publication runs pass; setup failure now also cleans its exact fixture.
+
+Final sequential commands (one file per invocation, in this order):
+
+```text
+node --import ./scripts/fixtures/receipt-test-preload.mjs --test --test-concurrency=1 scripts/production-custody-final-publication.test.mjs
+node --import ./scripts/fixtures/receipt-test-preload.mjs --test --test-concurrency=1 scripts/production-cycle3-receipt.test.mjs
+node --import ./scripts/fixtures/receipt-test-preload.mjs --test --test-concurrency=1 scripts/production-cycle4-release-atomic.test.mjs
+node --import ./scripts/fixtures/receipt-test-preload.mjs --test --test-concurrency=1 scripts/production-release.test.mjs
+```
+
+Respectively: **17 tests / 13 passed / 0 failed / 4 skipped**, **5/5 passed**, **4/4 passed**, **7/7 passed**; the last three have zero skips. Logs: `.local/publication-fixture-final-production-{custody-final-publication,cycle3-receipt,cycle4-release-atomic,release}.log`.
+
+Then the combined focused command ran exactly once:
+
+```text
+node --import ./scripts/fixtures/receipt-test-preload.mjs --test --test-concurrency=1 scripts/production-custody-final-publication.test.mjs scripts/production-cycle3-receipt.test.mjs scripts/production-cycle4-release-atomic.test.mjs scripts/production-release.test.mjs
+```
+
+**33 tests: 29 passed, 0 failed, 4 Linux-only skips**, 395019.7856 ms (`.local/publication-fixture-combined.log`). These are Windows results, not Linux acceptance.
+
+Syntax checks pass for all six affected/new JavaScript files (`.local/publication-fixture-syntax.log`). `git diff --check` and the tracked-added/all-nonignored-untracked high-signal credential/private-key and whitespace scan pass (`.local/publication-fixture-{diff-check,secret-scan,untracked-inventory}.log`). All four fixture namespace parents are ignored and empty, and the process audit finds zero focused test/installer children (`.local/publication-fixture-state.log`). Only ignored logs and empty namespace parents remain.
+
+**Safe for one focused independent rereview; not safe to deploy.** The earlier vacuous publication evidence is superseded, not treated as causal proof. Native Linux, real isolated Docker and separately authorized live acceptance remain pending.

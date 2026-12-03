@@ -9,6 +9,9 @@ import {composeEnvironment} from './production-environment.mjs';
 import {allocateSubnets,cleanupAcceptance,auditRuntime} from './production-acceptance-safety.mjs';
 import {acceptanceEnvironment,tlsOverlay} from './production-acceptance-config.mjs';
 import assert from 'node:assert/strict';
+// This historical source-checkout acceptance runner cannot authorize a release.
+// Refuse before allocating local secrets/resources or invoking Docker.
+throw Error('Historical dirty-build acceptance is retired; use the reviewed installed candidate and immutable application release procedure in deployment/README.md.');
 const project=`nexus_s8_${randomBytes(6).toString('hex')}`;
 const dir=mkdtempSync(join(tmpdir(),'nexus-s8-'));
 const envFile=join(dir,'production.env'),overlay=join(dir,'tls.json'),tlsDir=join(dir,'tls');
@@ -36,7 +39,7 @@ try{
  mkdirSync('artifacts/s8',{recursive:true});writeFileSync('artifacts/s8/r4-acceptance-project.txt',`${project}\n`);
  created=true;
  run(process.execPath,['scripts/production.mjs','validate','--project',project,'--config-file',envFile]);
- run(process.execPath,['scripts/production.mjs','build','--project',project,'--config-file',envFile,'--allow-dirty']);
+ throw Error('No source-checkout build fallback');
  const startup=run(process.execPath,['scripts/production.mjs','start','--project',project,'--config-file',envFile],'combined');
  assert.ok(!startup.includes('libgssapi'),'password-file deployment must not probe an unavailable Kerberos runtime');
  assert.ok(!startup.includes(readFileSync(join(dir,'database-password'),'utf8')));

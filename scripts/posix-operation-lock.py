@@ -128,7 +128,8 @@ class Transaction:
         self.socket = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
         # Deliberately stricter than context-specific serialization: all Docker
         # contexts in this Linux network namespace contend on the same project.
-        self.socket.bind('\0nexus-operation-v1-'+str(self.uid)+'-'+self.key[:-5])
+        self.native_namespace = self.key == 'a75aab7f68d99048c7bb3d12a93399269c8cc00189c8fb6d47f4c3f28693831e.lock'
+        self.socket.bind('\0nexus-image-operation-v1' if self.native_namespace else '\0nexus-operation-v1-'+str(self.uid)+'-'+self.key[:-5])
         self.socket.listen(1)
 
     def private(self, name, s):
@@ -195,12 +196,12 @@ class Transaction:
             raise ValueError()
         self.configid = identity(configstat)
         candidates = [name for name in self.fds if re.fullmatch(re.escape(self.custody)+r'/tools/candidates/[^/]+', name)]
-        if len(candidates) != 1:
+        if len(candidates) > 1 or (self.candidate is not None and len(candidates) != 1):
             raise ValueError()
         if self.candidate is not None:
             self.bind_candidate(candidates[0])
         prefix = '/proc/'+str(os.getpid())+'/fd/'
-        self.inputs = {'config': prefix+str(self.configfd), 'candidate': prefix+str(self.fds[candidates[0]])}
+        self.inputs = {'config': prefix+str(self.configfd), 'candidate': prefix+str(self.fds[candidates[0] if candidates else self.custody])}
 
     def bind_candidate(self, root):
         binding = self.candidate
@@ -444,7 +445,7 @@ def main():
             emit(transaction.recover())
             return
         status = transaction.acquire()
-        emit(status, transaction.inputs if status == 'acquired' else None)
+        emit(status, {**transaction.inputs, **({'nativeNamespace': 'production-global'} if transaction.native_namespace else {})} if status == 'acquired' else None)
         if status != 'acquired':
             return
         acquired = True

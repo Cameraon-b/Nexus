@@ -8,7 +8,8 @@ import {createHash} from 'node:crypto';
 import {candidateCustody} from './production-candidate-custody.mjs';
 import {checkedStep} from './production-resident-lock.mjs';
 for(const drift of [false,true])test('round14 native candidate lifetime '+(drift?'in-place drift gates next step and release':'prevents in-place write'),async()=>{
- const d=mkdtempSync(join(resolve('artifacts'),'nexus-r14-lifetime-'));
+ const parent=resolve('.local/release-bridge-tests');mkdirSync(parent,{recursive:true});
+ const d=mkdtempSync(join(parent,'nexus-r14-lifetime-'));
  try{
   privateCustody(d);
   const sha=b=>createHash('sha256').update(b).digest('hex'),bytes=Buffer.from('reviewed'),manifest=sha(bytes)+' *deployment/compose.production.yaml\n',id=sha(manifest),root=join(d,'tools/candidates',id),config=join(d,'config');

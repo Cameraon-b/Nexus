@@ -10,9 +10,10 @@ test('start and standalone migration stop frontend and API before touching schem
   assert.deepEqual(calls[0],['stop','frontend','api']);
   assert.equal(calls[2].at(-1),'migrate');
   assert.equal(calls.length,start?4:3);
+  for(const up of calls.filter(a=>a[0]==='up'))assert.ok(up.includes('--no-build'));
   const failed=[];assert.throws(()=>runMigration(a=>{failed.push(a);if(a.includes('--exit-code-from'))throw Error('migration');},start));
   assert.equal(failed.length,4);assert.deepEqual(failed.at(-1),['stop','frontend','api']);
-  if(start){const unhealthy=[];assert.throws(()=>runMigration(a=>{unhealthy.push(a);if(a.includes('--no-build'))throw Error('unhealthy new API');},true));assert.deepEqual(unhealthy.at(-1),['stop','frontend','api']);}
+  if(start){const unhealthy=[];assert.throws(()=>runMigration(a=>{unhealthy.push(a);if(a.includes('--no-build')&&a.includes('api'))throw Error('unhealthy new API');},true));assert.deepEqual(unhealthy.at(-1),['stop','frontend','api']);}
  }
 });
 test('exclusive operation lock refuses concurrent owner, never steals aged lock, releases exact lock',()=>{

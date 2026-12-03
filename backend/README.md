@@ -20,9 +20,11 @@ This endpoint works when public registration is disabled. Production Compose rem
 
 ## Sprint 11 source vs deployment boundary
 
+Release-bridge cycle 3 adds canonical global lock recovery, atomic receipt staging/retirement, exact synthetic process-tree cleanup and executable two-phase Nora staging. Independent final review and native Linux/Docker/live acceptance remain pending; no deployment is authorized.
+
 Backup metadata v3 requires the `ConversationReadCursors` aggregate, twelve migrations, and exact scalar counts; authenticated v2 restores stay bound to their recorded pre-Sprint-11 schema/release. No zero cursor count is invented. No real database migration or backup/restore was performed in cycle 3.
 
-The **release-build bridge remains a deployment blocker**. The operational candidate deliberately lacks application source; no reviewed immutable application-release snapshot bridges it to Docker. Git cleanliness does not prevent pathname replacement. Preserve candidate/config custody and lifecycle locks; do not bypass `production.mjs`. The source fixes are **not safe to deploy**. See the [deployment boundary](../deployment/README.md#sprint-11-release-boundary--blocked) and [Sprint 11 log](../docs/Sprint_11_Conversation_Continuity_Unread_Activity.md#remediation-cycle-3--final-review-blockers).
+The **immutable application release bridge** now verifies a separate content-addressed Git-object snapshot in memory and supplies tar bytes over Docker stdin under the existing candidate/config resident lock. The context includes the committed Sprint 11 migration, never private inputs or mutable source paths. `build --release` is mandatory; migrate/start use `--no-build`. **Live acceptance remains blocked**: independent candidate/build/backup/migration/deployment acceptance is pending, so these source fixes are **not safe to deploy** yet. See the [reviewed release procedure](../deployment/README.md#immutable-application-release-bridge--format-and-reviewed-procedure) and [Sprint 11 log](../docs/Sprint_11_Conversation_Continuity_Unread_Activity.md). No live host operation occurred.
 
 ## Sprint 11 — persistent conversation unread state
 

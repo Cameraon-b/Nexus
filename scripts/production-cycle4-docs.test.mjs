@@ -1,0 +1,17 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+test('cycle4 runbook specifies enforced interpreter, receipt custody, exact namespace and retirement gates',()=>{
+ const doc=readFileSync('deployment/release-bridge-procedure.md','utf8');
+ for(const phrase of ['/usr/bin/python3','canonical regular file','no symlink','0700','0500','0400','POSIX ACL','protected ACL','exact production native namespace','primary retirement','secondary cleanup','receipt-test-preload.mjs'])assert.ok(doc.includes(phrase),phrase);
+ assert.match(doc,/source independent review/);assert.match(doc,/native Linux\/real Docker isolated acceptance/);
+});
+test('acceptance correction documents atomic releases, closed six-file bootstrap, and committed source versus uncommitted bridge',()=>{
+ const doc=readFileSync('deployment/release-bridge-procedure.md','utf8');
+ for(const text of ['.release-stage-','RENAME_NOREPLACE','retire-stage --custody','at 32 stage names','primary plus cleanup uncertainty'])assert.ok(doc.includes(text),text);
+ const closure=[...doc.slice(doc.indexOf('The complete bootstrap closure is '),doc.indexOf('Verify every closure file')).matchAll(/`(scripts\/[^`]+)`/g)].map(m=>m[1]);
+ assert.equal(closure.length,6);assert.ok(closure.includes('scripts/production-system-python.mjs'));
+ const sprint=readFileSync('docs/Sprint_11_Conversation_Continuity_Unread_Activity.md','utf8'),matrix=sprint.split('## Runtime-state matrix')[1].split('## How')[0];
+ for(const text of ['d5cadeedd7b030273ca6c40b97cfb9593dc5a382','b0f623d6c090441a934c104f5b7031f77a71ef1b','uncommitted','909cadc9edf6ff8484b8859b0f17ac9b0184a1c0','native Linux/real Docker'])assert.ok(matrix.includes(text),text);
+ assert.doesNotMatch(matrix,/No Sprint 11 commit|Present only on the uncommitted feature/);
+});
