@@ -31,8 +31,7 @@ import {join} from 'node:path';
 import {backup,parseRecoveryOptions,restoreVerify,execute,publish} from './production-backup.mjs';
 import {externalPath,packTar,unpackTar,includeNames,validatePlaintext,hash} from './production-recovery.mjs';
 import {verifyEnvelope,maxCiphertextBytes,signEnvelope} from './production-envelope.mjs';
-import {aggregates} from './fixtures/recovery.mjs';
-import {invalidMigrationIds} from './fixtures/sprint11-identity.mjs';
+import {aggregates,invalidMigrationIds} from './fixtures/sprint12-identity.mjs';
 test('cycle2 backup accepts exact ID Config.Image but preserves public tags and fails ID/revision drift',()=>{
  for(const mode of ['exact','mismatch','revision'])fixture(f=>{
   const operation=()=>backup({...f,project:'nexus_prod_example',run:(exe,args,options)=>{
@@ -49,6 +48,16 @@ test('cycle2 backup accepts exact ID Config.Image but preserves public tags and 
    operation();const name=readdirSync(f.config.output).find(n=>n.endsWith('.metadata.json')),metadata=JSON.parse(readFileSync(join(f.config.output,name)));
    assert.match(metadata.images.api,/^nexus-api:[a-f0-9]{40}$/);assert.match(metadata.images.frontend,/^nexus-frontend:[a-f0-9]{40}$/);assert.equal(metadata.images.api,'nexus-api:'+metadata.commit);assert.match(metadata.imageIds.api,/^sha256:[a-f0-9]{64}$/);
   }else{assert.throws(operation);assert.deepEqual(readdirSync(f.config.output),[]);}
+ });
+});
+test('v4 producer refuses unmigrated v3 and missing permission fields before dump, then restarts safely',()=>{
+ const old={...aggregates,migrations:12,migrationIds:aggregates.migrationIds.slice(0,-1)};delete old.agentPermissions;delete old.agentPermissionChanges;
+ for(const counts of [old,{...aggregates,agentPermissions:undefined},{...aggregates,agentPermissionChanges:undefined}])fixture(f=>{
+  assert.throws(()=>backup({...f,project:'nexus_prod_example',run:(e,a,o)=>{
+   if(a.includes('psql')&&a.at(-1).includes('json_build_object'))return Buffer.from(JSON.stringify(counts));
+   assert.ok(!a.includes('pg_dump'));assert.notEqual(e,f.config.age);return f.run(e,a,o);
+  }}));
+  assert.ok(f.calls.some(([,a])=>a.includes('start')));assert.deepEqual(readdirSync(f.config.output),[]);
  });
 });
 test('migration identity backup refuses before dump encryption or publication and restarts safely',()=>{
@@ -226,7 +235,7 @@ test('recovery CLI options are explicit and restore is disposable-only with exac
 test('backup orders exact-project health, dump validation and stable key capture before encryption and publishes valid envelope',()=>fixture(f=>{
  const n=backup({...f,project:'nexus_prod_example',now:()=>new Date('2026-01-01T00:00:00Z')});
  const m=verifyEnvelope(f.config.output,n.artifact,'nexus_prod_example',f.config.verificationKey,f.config.recipientFingerprint);
- assert.equal(m.version,3);assert.equal(m.migrationCount,12);assert.equal(m.aggregates.conversationReadCursors,7);assert.equal(f.captures,2);
+ assert.equal(m.version,4);assert.equal(m.migrationCount,13);assert.equal(m.aggregates.agentPermissions,2);assert.equal(m.aggregates.agentPermissionChanges,3);assert.equal(m.aggregates.conversationReadCursors,7);assert.equal(f.captures,2);
  const cmds=f.calls.map(c=>c[1].join(' '));assert.ok(cmds.findIndex(s=>s.includes('pg_restore'))<cmds.findIndex(s=>s.includes('--encrypt')));
  assert.ok(cmds.some(s=>s.includes('exec -i '+'b'.repeat(64)+' pg_restore --list')));
  assert.ok(f.calls.every(c=>Array.isArray(c[1])));assert.equal(readdirSync(f.config.output).length,4);
@@ -296,7 +305,7 @@ test('aggregate before/after mismatch refuses before encryption and removes stag
  }}));assert.equal(encrypted,false);assert.equal(snapshots,2);assert.deepEqual(readdirSync(f.config.output),[]);
 }));
 test('review: Memberships and InboxCursors mismatches abort backup and restart',()=>{
- for(const key of ['memberships','inboxCursors','conversationReadCursors'])fixture(f=>{let reads=0,restarted=false,encrypted=false;assert.throws(()=>backup({...f,project:'nexus_prod_example',run:(e,a,o)=>{if(a.includes('start'))restarted=true;if(e===f.config.age)encrypted=true;if(a.includes('psql')&&a.at(-1).includes('json_build_object'))return Buffer.from(JSON.stringify({...aggregates,[key]:aggregates[key]+(reads++?1:0)}));return f.run(e,a,o);}}));assert.equal(reads,2);assert.ok(restarted);assert.equal(encrypted,false);assert.deepEqual(readdirSync(f.config.output),[]);});
+ for(const key of ['memberships','inboxCursors','conversationReadCursors','agentPermissions','agentPermissionChanges'])fixture(f=>{let reads=0,restarted=false,encrypted=false;assert.throws(()=>backup({...f,project:'nexus_prod_example',run:(e,a,o)=>{if(a.includes('start'))restarted=true;if(e===f.config.age)encrypted=true;if(a.includes('psql')&&a.at(-1).includes('json_build_object'))return Buffer.from(JSON.stringify({...aggregates,[key]:aggregates[key]+(reads++?1:0)}));return f.run(e,a,o);}}));assert.equal(reads,2);assert.ok(restarted);assert.equal(encrypted,false);assert.deepEqual(readdirSync(f.config.output),[]);});
 });
 test('review: signing key must not be reused as an archived certificate key',()=>fixture(f=>{
  writeFileSync(f.config.signingKey,certificateTestKey);writeFileSync(f.config.verificationKey,'-----BEGIN PUBLIC KEY-----\n'+Buffer.from('302a300506032b65700321003d4017c3e843895a92b70aa74d1b7ebc9c982ccf2ec4968cc0cd55f12af4660c','hex').toString('base64')+'\n-----END PUBLIC KEY-----\n');assert.throws(()=>backup({...f,project:'nexus_prod_example'}));assert.deepEqual(readdirSync(f.config.output),[]);
@@ -313,7 +322,7 @@ test('real restore wrapper returns success/removes stage, handled failure remove
   let adapter;
   const run=(exe,args,options)=>{
    if(exe===f.config.age){assert.ok(!args.includes('--output'),'decrypted archive must remain in memory');assert.equal(args[args.indexOf('--identity')+1],'-');assert.ok(!args.includes(identity));assert.ok(!args.includes(join(f.config.output,n.artifact)));const authenticated=readFileSync(join(f.config.output,n.artifact));assert.deepEqual(readFileSync(args.at(-1)),authenticated);writeFileSync(join(f.config.output,n.artifact),'replacement after authentication');assert.deepEqual(options.input,Buffer.from('fake'));return authenticated;}
-   adapter??=fakeRestore({root:f.root,stage:join(tempRoot,readdirSync(tempRoot)[0]),config,mutate:(r,c)=>{
+   adapter??=fakeRestore({root:f.root,stage:join(tempRoot,readdirSync(tempRoot)[0]),config,restoredAggregates:aggregates,mutate:(r,c)=>{
     if(mode==='failure'&&c.args.includes('pg_restore'))throw Error('private-path external-stderr');
     if(mode.startsWith('cleanup-')&&c.down&&c.args[0]===mode.slice(8)&&c.args[1]==='ls')return 'leftover';return r;
    }});

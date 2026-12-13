@@ -1,6 +1,14 @@
 # Sprint 10 — Production Trust and Recovery
 
-## Round 14 — owner acceptance and local-main/Gitea publication complete
+## Sprint 12 recovery transition — repository implementation, deployment pending
+
+The current source producer emits signed **metadata v4** for exactly thirteen migrations ending in `20261212053229_AgentActionPermissions`. Its fourteen counters include every historical v3 count plus `agentPermissions` and `agentPermissionChanges`. A single MVCC statement captures counts and the exact ordered public `migrationIds`; repeated capture and restored comparison must match. Exact metadata bytes and version are authenticated by the existing Ed25519 attestation. Missing/extra/invalid counts or IDs, any sequence/count disagreement, and unmigrated v3 state fail closed. This recovery tooling change adds no permission grants or seeds; the existing application migration's baseline preservation is unchanged and requires separate migration approval.
+
+Historical v2 (closed old counts, 1–11 migrations) and v3 (cursor count and exactly twelve Sprint 11 IDs) verification/restore stay version-specific, with unchanged independent recipient pin, immutable image and key validation. No missing field is synthesized; restore uses authenticated-version SQL and recorded images, not an upgrade image. The default v3 aggregate helper exports remain historical; the new producer explicitly selects v4. All required operational dependencies are already in the closed candidate inventory.
+
+**Sprint 12 deployment remains pending.** Independent source review found no critical/significant issue; an inherited lock-test false negative was corrected test-only, and the bounded tooling closeout passed 142 tests with four Linux-only skips. A real disposable PostgreSQL v3 → migration-13 → v4 custom dump/restore preserved synthetic old rows, both permission counts, all thirteen IDs and the immutable audit trigger; both exact disposable databases were removed. That rehearsal did not exercise signed encryption, production container images or Data Protection keys. The accepted Sprint 11 live state is recorded in `deployment/README.md`; the Sprint 10 evidence below is historical, not current host inventory or Sprint 12 acceptance. Keep the retained v3 producer/config for the approved pre-upgrade backup; separately install reviewed v4 tooling alongside it and coordinate producer service/wrapper and pull/restore candidate references only through Hermes' approved cutover. Preserve old candidates/images/receipts/releases/backup generations and independent historical keys/recipient pins/identities. See `deployment/release-bridge-procedure.md`, Sprint 12 recovery transition, for the pending sequence. This source change did not access hosts, private config or protected data; native Linux and real encrypted backup/pull/restore gates remain pending.
+
+## Round 14 — owner acceptance and local-main/Gitea publication complete (historical Sprint 10)
 
 Final parent-owned evidence boundary: **Wednesday 2026-11-25 evening CST**, with UTC artifacts dated **2026-11-26**. The single bounded final acceptance review returned **PASS, zero closure blockers**. This documentation-only update records supplied evidence; it did not access live/private systems or repeat operations. Earlier repository-only checkpoints below are historical and do not override this final state.
 
@@ -135,7 +143,7 @@ The implementation's order is the recovery invariant:
 
 1. Measure database size **before** stopping writers.
 2. Stop the exact project's frontend and API; confirm their original IDs are stopped and PostgreSQL remains healthy.
-3. Capture the eleven counts, custom-format dump, and Data Protection keys. Validate the dump with `pg_restore --list`.
+3. Capture the versioned counts and ordered public migration identity (current v4: fourteen counts and thirteen IDs), custom-format dump, and Data Protection keys. Validate the dump with `pg_restore --list`.
 4. Repeat counts and key fingerprint; require equality.
 5. In `finally`, start the existing API/frontend with `start --wait`, without build, pull, or recreation; re-audit original IDs/configuration/images and runtime health.
 6. Only then assemble, encrypt, sign, and publish the backup.
@@ -144,15 +152,15 @@ The concrete sequence is the quiesce/capture/restart section of `backup` in `scr
 
 A restart failure refuses publication and returns `NEXUS_BACKUP_AVAILABILITY`. If private cleanup also fails, availability remains the primary error and the cleanup warning is preserved (`backup` catch/finally cleanup in `scripts/production-backup.mjs`; `scripts/production-operation-outcome.mjs:1-18`). An apparently successful archive must never mask a stopped application. Handled capture failures exercise the restart path; process death or power loss can still interrupt it and needs operator recovery.
 
-### Eleven counts are not private rows
+### Versioned counts are not private rows
 
-One PostgreSQL statement produces one MVCC scalar snapshot. The closed aggregate schema is:
+One PostgreSQL statement produces one MVCC scalar snapshot. The historical v2 closed aggregate schema is:
 
 `accounts`, `participants`, `conversations`, `messages`, `sessions`, `integrationTokens`, `messageDrafts`, `approvalDecisions`, `memberships`, `inboxCursors`, `migrations`.
 
-All values are nonnegative safe integers; migrations must be positive. Equality compares the normalized complete set, and metadata migrationCount must agree (`scripts/production-aggregates.mjs:1-12`; `scripts/production-envelope.mjs:12-24`). No message bodies, account identifiers, session values, token hashes, or other private rows are selected for this evidence.
+Historical v3 adds `conversationReadCursors` and exactly twelve ordered `migrationIds`. Current v4 adds `agentPermissions` and `agentPermissionChanges` and requires exactly thirteen ordered IDs, ending at `20261212053229_AgentActionPermissions`. All counts are nonnegative safe integers; migrations must be positive. Equality compares the normalized complete version-specific set, and metadata migrationCount must agree (`scripts/production-aggregates.mjs`, `scripts/production-envelope.mjs`). No message bodies, account identifiers, session values, token hashes, or other private rows are selected for this evidence.
 
-The ten-number operational snapshots later in this log are the handoff's existing workspace-count format, **not** the new eleven-field signed aggregate schema. They must not be silently mapped to eleven fields or treated as full row-level checksums.
+The ten-number operational snapshots later in this log are the handoff's existing workspace-count format, **not** even the historical eleven-field v2 signed aggregate schema (nor the v3/v4 contracts). They must not be silently mapped to eleven fields or treated as full row-level checksums.
 
 ## 5. Confidentiality and producer authenticity are different promises
 

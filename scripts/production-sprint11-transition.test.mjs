@@ -43,7 +43,7 @@ test('signed version is authenticated, not an unauthenticated aggregate-shape hi
 });
 test('migration identity contract matches exact ordered public EF migration files in one snapshot',()=>{
  assert.deepEqual(sprint11MigrationIds,migrationIds);
- assert.deepEqual(readdirSync('backend/Nexus.Infrastructure/Migrations').filter(n=>/^\d{14}_[^.]+\.cs$/.test(n)).map(n=>n.slice(0,-3)).sort(),migrationIds);
+ assert.deepEqual(readdirSync('backend/Nexus.Infrastructure/Migrations').filter(n=>/^\d{14}_[^.]+\.cs$/.test(n)).map(n=>n.slice(0,-3)).filter(id=>id!=='20261212053229_AgentActionPermissions').sort(),migrationIds);
  assert.match(aggregateSql,/json_agg\("MigrationId" ORDER BY "MigrationId" COLLATE "C"\)/);
  assert.equal(aggregateSql.split(';').length,2);
  assert.doesNotMatch(aggregateSqlFor(2),/migrationIds|MigrationId|ConversationReadCursors/);

@@ -1,3 +1,16 @@
+## Sprint 12 recovery transition — pending operator gate
+
+This runbook describes the approved Sprint 12 deployment sequence, **not a claim that live acceptance has happened**. Hermes owns inventory, host/config/service changes and verification. Independent source review passed; the bounded tooling closeout passed 142/146 with four Linux-only skips on Windows, and a synthetic real-PostgreSQL v3 → v4 migration/dump/restore passed with exact disposable cleanup. These gates do not substitute for native Linux/real-container backup and recovery proof. The current source change alone must not be invoked against production before the gates below.
+
+1. Inventory and retain the accepted Sprint 11 **v3 producer candidate and configuration**, its immutable application images/release/receipt, existing backup generations, independent recipient/verifier pins and offline recovery identities. Do not overwrite candidate contents or change v3's twelve-ID contract. Complete and verify the pre-upgrade v3 backup with that retained candidate while the schema and config still describe Sprint 11. The new candidate's producer refuses twelve migrations; it is not the pre-upgrade producer.
+2. Independently approve/package/verify/install the new operational candidate alongside the retained candidate on Nora and Reeba using the existing closed-inventory procedure below. Aggregate, envelope, backup, recovery, restore and pull modules plus all their operational helpers are already inventoried; no new executable dependency or config schema is introduced. New verification/pull/restore accepts historical signed v2/v3 quartets only under their original contracts and recorded immutable images. Preserve those images for old restores; never substitute the Sprint 12 image.
+3. Use the approved release/build-receipt path below for Sprint 12. Gate migration 13 on the verified pre-upgrade backup and approved recovery path. Only after separately approved exact-image migrate/start succeeds may the producer transition to v4 for exactly thirteen ordered IDs ending in `20261212053229_AgentActionPermissions`. This tooling patch adds no grants/seeds. Existing migration 13 inserts the pre-Sprint-12 effective baseline for existing agents (including inactive agents); that behavior is unchanged and belongs to the separately approved application migration, not an autonomous policy change.
+4. Under separate approval, reconcile Nora's producer service/wrapper candidate reference and release-specific private config, and Reeba's pull/restore candidate reference. Preserve prior config for historical operations. Coordinate scheduled execution with the cutover; never let v4 run as a supposed successful pre-upgrade backup. Check private monitoring/version assumptions without printing config or credentials. Existing recipient/signing/verification configuration formats are unchanged; no key rotation is implied. Any historical recipient generation still needs its independently approved pin/identity configuration.
+5. Require a fresh signed **metadata v4** quartet with fourteen exact counts (including `agentPermissions` and `agentPermissionChanges`) and the exact thirteen ordered `migrationIds`. Verify producer restart/health and quartet authenticity, off-host pull/reverification, and restore to a uniquely named `nexus_s10_restore_*` disposable project using recorded images. Check both permission counts, every prior count, ordered IDs and key fingerprint, application/status probes and verified exact-project cleanup. Preserve evidence on refusal; no success/notification bypass. A v3 success cannot stand in for this post-upgrade v4 proof.
+6. Record live completion only after Hermes' approved verification. Source tests use synthetic data and injected Docker/age seams; a real disposable v3-data → migration-13 → v4 dump/restore rehearsal remains pending. Do not use the protected `nexus` database or normal local application for rehearsal.
+
+The accepted Sprint 11 evidence in other documents remains historical. Existing commands below retain the reviewed lifecycle/locking/receipt procedure, not permission to execute it now.
+
 ### 1–3. Reeba: approved clean Gitea main, public packages (PowerShell)
 
 Future authorized operation only. Publication/merge is a separate approval gate; this sequence fetches and verifies already accepted `gitea/main`, and does not push. The four existing absolute custody roots below must have approved non-reparse ancestry and be outside the checkout and each other. Do not run against this dirty review checkout. `Read-Host` inputs are public independently approved identities, not credentials.
@@ -178,11 +191,11 @@ rm -- "$STAGE/$RELEASE_ID.json" "$STAGE/$CANDIDATE_ID.json"
 rmdir -- "$STAGE"
 ```
 
-Reconcile the private config to exactly `NEXUS_COMMIT=$COMMIT` using the existing nonlogging private procedure; never print resolved config/secret values. Preserve the accepted Sprint 10 producer on the old schema until the separately approved producer transition.
+Reconcile the private config to exactly `NEXUS_COMMIT=$COMMIT` using the existing nonlogging private procedure; never print resolved config/secret values. For Sprint 12, preserve the accepted Sprint 11 v3 producer/config on the old twelve-migration schema until the separately approved v4 producer transition above.
 
 ### 6–7. Nora: completed receipt and exact-ID lifecycle (Bash)
 
-Only after independent build acceptance and the separately approved backup/quiesce/upgrade gate: retain old images/candidate, secret, verified authenticated pre-upgrade PostgreSQL/key backup and the reviewed v2→v3 producer transition. The commands below do not themselves grant this approval.
+Only after independent build acceptance and the separately approved backup/quiesce/upgrade gate: retain old images/candidate, secret, verified authenticated pre-upgrade PostgreSQL/key backup and the separately reviewed v3→v4 producer transition (the earlier v2→v3 transition is historical). The commands below do not themselves grant this approval.
 
 ```bash
 read -r -p 'Approved exact production project: ' PROJECT

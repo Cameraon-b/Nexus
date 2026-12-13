@@ -11,8 +11,9 @@ import {auditBackupCompose,auditBackupRuntime,validRuntimeImageReference} from '
 import {matchingKeys} from './production-signing.mjs';
 import {snapshotKey,recheckKey} from './production-key-snapshot.mjs';
 import {artifactNames,validateMetadata,verifyEnvelope,verifyEnvelopeBytes,signEnvelope,readBoundedFile,maxCiphertextBytes} from './production-envelope.mjs';
-import {aggregateSql,parseAggregates,sameAggregates,psqlArgs} from './production-aggregates.mjs';
+import {aggregateSqlFor,parseAggregates,sameAggregates,psqlArgs} from './production-aggregates.mjs';
 import {validateRestoreConfig,restoreStack} from './production-restore.mjs';
+const backupMetadataVersion=4,aggregateSql=aggregateSqlFor(backupMetadataVersion);
 export function parseRecoveryOptions(command,args){
  const required=['--project',...(command==='restore-verify'?[]:['--config-file']),'--backup-config',...(command==='backup'?[]:['--artifact']),...(command==='restore-verify'?['--confirm-disposable','--restore-config']:[])];
  if(!['backup','verify-backup','restore-verify'].includes(command)||args.length!==required.length*2)fail();
@@ -125,14 +126,14 @@ export function backup({project,env,root,config,backupConfig,run=execute,now=()=
   for(const service of ['api','frontend'])if(stopped.find(x=>x.Id===services.get(service))?.State.Status!=='exited')fail();
   const database=stopped.find(x=>x.Id===pg);if(database?.State.Status!=='running'||database.State.Health?.Status!=='healthy')fail();
   databaseSize(docker(psqlArgs(pg,databaseSizeSql)));
-  aggregates=parseAggregates(docker(psqlArgs(pg,aggregateSql)));
+  aggregates=parseAggregates(docker(psqlArgs(pg,aggregateSql)),backupMetadataVersion);
   dump=docker(['exec',pg,'pg_dump','--format=custom','--no-owner','--no-acl','-U','nexus','-d','nexus']);
   if(!dump.subarray(0,5).equals(Buffer.from('PGDMP')))fail();
   unchanged();checkEnv();run('docker',['exec','-i',pg,'pg_restore','--list'],{cwd:root,env:composeEnvironment(),input:dump});checkEnv();unchanged();
   const capture=()=>docker(['run','--rm','--pull','never','--name',project+'_key_backup','--network','none','--read-only','--cap-drop','ALL','--security-opt','no-new-privileges:true','--user','1654:1654','--mount',`type=volume,src=${project}_keys,dst=/keys,readonly`,'--entrypoint','tar',imageIds.postgres,'-c','-f','-','-C','/keys','.']);
   keys=capture();if(keys.length>16*1024*1024)fail();fingerprint=keyFingerprint(keys);
-  const after=parseAggregates(docker(psqlArgs(pg,aggregateSql)));
-  if(!sameAggregates(aggregates,after))fail();
+  const after=parseAggregates(docker(psqlArgs(pg,aggregateSql)),backupMetadataVersion);
+  if(!sameAggregates(aggregates,after,backupMetadataVersion))fail();
   unchanged();
   files={'database.dump':dump,'keys.tar':keys,...includeFiles};
   const certificatePublic=createPublicKey(createPrivateKey(files['includes/certificate-key.pem'])).export({type:'spki',format:'der'});
@@ -144,7 +145,7 @@ export function backup({project,env,root,config,backupConfig,run=execute,now=()=
    catch{const error=Error('Backup refused: exact application restart or health audit failed; restore availability using the reviewed exact-project procedure.');error.code='NEXUS_BACKUP_AVAILABILITY';throw error;}
   }
   unchanged();
-  const metadata=validateMetadata({version:3,recipientFingerprint,aggregates,created:nowFromName(n.artifact),project,commit,imageIds,images:{api:c.services.api.image,frontend:c.services.frontend.image,postgres:c.services.postgres.image},services:['api','frontend','migrate','postgres'],migrationCount:aggregates.migrations,keyFingerprint:fingerprint,inventory:Object.fromEntries(Object.entries(files).map(([name,data])=>[name,hash(data)]))},project);
+  const metadata=validateMetadata({version:backupMetadataVersion,recipientFingerprint,aggregates,created:nowFromName(n.artifact),project,commit,imageIds,images:{api:c.services.api.image,frontend:c.services.frontend.image,postgres:c.services.postgres.image},services:['api','frontend','migrate','postgres'],migrationCount:aggregates.migrations,keyFingerprint:fingerprint,inventory:Object.fromEntries(Object.entries(files).map(([name,data])=>[name,hash(data)]))},project);
   files['metadata.json']=Buffer.from(JSON.stringify(metadata));
   files['manifest.json']=Buffer.from(JSON.stringify(Object.fromEntries(Object.entries(files).map(([name,data])=>[name,hash(data)]))));
   if(Object.values(files).reduce((sum,b)=>sum+512+Math.ceil(b.length/512)*512,1024)>maxArchiveBytes)fail();
