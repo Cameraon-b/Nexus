@@ -10,6 +10,8 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {fakeRestore,project,keys,metadata} from './fixtures/restore-runner.mjs';
 import {aggregates} from './fixtures/recovery.mjs';
+import {aggregates as v4Aggregates,invalidMigrationIds as invalidV4Ids} from './fixtures/sprint12-identity.mjs';
+import {aggregateSqlFor} from './production-aggregates.mjs';
 import {invalidMigrationIds} from './fixtures/sprint11-identity.mjs';
 test('migration identity restore rejects before any resource or secret staging; restored drift refuses',()=>{
  for(const migrationIds of invalidMigrationIds)fixture(o=>{
@@ -49,18 +51,29 @@ test('exact restore command order, stdin archives, private generated env, migrat
  for(const c of f.calls){assert.ok(Array.isArray(c.args));assert.ok(!c.args.join(' ').includes('fake-private'));if(c.exe==='docker'&&c.args[0]==='compose')assert.equal(c.args[c.args.indexOf('--env-file')+1],join(o.stage,'production.env'));}
  assert.equal(f.calls.filter(c=>c.down&&c.args[1]==='ls').length,6);
 }));
-test('Sprint 11 restore compares cursor count; v2 restores only its recorded pre-Sprint-11 schema',()=>{
- for(const version of [2,3])for(const drift of [false,true])fixture(o=>{
-  const counts={...aggregates,migrations:version===2?11:12};if(version===2){delete counts.conversationReadCursors;delete counts.migrationIds;}
+test('v2/v3/v4 restore uses authenticated version SQL and exact recorded counts and identity',()=>{
+ for(const version of [2,3,4])for(const drift of [false,true])fixture(o=>{
+  const counts=version===4?{...v4Aggregates}:{...aggregates,migrations:version===2?11:12};if(version===2){delete counts.conversationReadCursors;delete counts.migrationIds;}
   o.metadata={...o.metadata,version,migrationCount:counts.migrations,aggregates:counts};
   let compared=false;
   const f=stack(o,(r,c)=>{
    if(c.args.at(-1).includes('json_build_object')){
-    compared=true;assert.equal(c.args.at(-1).includes('"ConversationReadCursors"'),version===3);
-    return JSON.stringify({...counts,...(drift?version===2?{migrations:12}:{conversationReadCursors:counts.conversationReadCursors+1}:{})});
+    compared=true;assert.equal(c.args.at(-1),aggregateSqlFor(version));
+    return JSON.stringify({...counts,...(drift?version===2?{migrations:12}:version===3?{conversationReadCursors:counts.conversationReadCursors+1}:{agentPermissions:counts.agentPermissions+1}:{})});
    }return r;
   });
   if(drift)assert.throws(f.go);else f.go();assert.ok(compared);assert.ok(f.calls.some(c=>c.args.includes('down')));
+ });
+});
+test('v4 restore rejects invalid metadata before staging or Docker; both permission count and ID drift fail after restore',()=>{
+ for(const change of [{agentPermissions:undefined},{agentPermissionChanges:undefined},{agentPermissionChanges:-1},{extra:0},...invalidV4Ids.map(migrationIds=>({migrationIds}))])fixture(o=>{
+  o.metadata={...o.metadata,version:4,migrationCount:13,aggregates:{...v4Aggregates,...change}};
+  const f=stack(o);assert.throws(f.go);assert.equal(f.calls.length,0);assert.equal(existsSync(join(o.stage,'database-password')),false);
+ });
+ for(const change of [{agentPermissionChanges:v4Aggregates.agentPermissionChanges+1},{migrationIds:[...v4Aggregates.migrationIds].reverse()}])fixture(o=>{
+  o.metadata={...o.metadata,version:4,migrationCount:13,aggregates:v4Aggregates};
+  const f=stack(o,(r,c)=>c.args.at(-1).includes('json_build_object')?JSON.stringify({...v4Aggregates,...change}):r);
+  assert.throws(f.go);assert.ok(f.calls.some(c=>c.args.includes('down')));
  });
 });
 test('blocker: every restore startup is bound to signed IDs despite substituted tags',()=>fixture(o=>{
