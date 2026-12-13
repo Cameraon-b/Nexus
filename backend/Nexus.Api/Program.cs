@@ -243,6 +243,7 @@ app.MapGet("/api/admin/agents", async (AgentStore agents, IIdentityStore identit
 {
     var user = await identity.Resolve(context.Request.Cookies["nexus.session"]);
     await agents.RequireAdmin(user?.Id);
+    context.Response.Headers.CacheControl = "no-store";
     return Results.Ok(await agents.List());
 });
 app.MapPost("/api/admin/agents", async (CreateAgentRequest request, AgentStore agents, IIdentityStore identity, HttpContext context) =>
@@ -252,6 +253,13 @@ app.MapPost("/api/admin/agents", async (CreateAgentRequest request, AgentStore a
     var result = await agents.Create(request);
     context.Response.Headers.CacheControl = "no-store";
     return Results.Ok(result);
+});
+app.MapPost("/api/admin/agents/{participantId:guid}/permissions", async (Guid participantId, SaveAgentPermissionsRequest request, AgentStore agents, IIdentityStore identity, HttpContext context) =>
+{
+    var user = await identity.Resolve(context.Request.Cookies["nexus.session"]);
+    await agents.RequireAdmin(user?.Id);
+    context.Response.Headers.CacheControl = "no-store";
+    return Results.Ok(await agents.SavePermissions(user!.Id, user.ParticipantId, participantId, request));
 });
 app.MapGet("/api/admin/agents/{participantId:guid}/tokens", async (Guid participantId, AgentStore agents, IIdentityStore identity, HttpContext context) =>
 {
@@ -302,9 +310,13 @@ integrationsApi.MapGet("/drafts", async (IntegrationStore integrations, HttpCont
     return Results.Ok(await integrations.Drafts(context.Request.Headers.Authorization.ToString()));
 });
 integrationsApi.MapGet("/inbox", async (string? after, int? limit, IntegrationStore integrations, HttpContext context) =>
-    Results.Ok(await integrations.Inbox(context.Request.Headers.Authorization.ToString(), after, limit)));
+{
+    context.Response.Headers.CacheControl = "no-store";
+    return Results.Ok(await integrations.Inbox(context.Request.Headers.Authorization.ToString(), after, limit));
+});
 integrationsApi.MapGet("/me", async (IntegrationStore integrations, HttpContext context) =>
 {
+    context.Response.Headers.CacheControl = "no-store";
     return Results.Ok(await integrations.Me(context.Request.Headers.Authorization.ToString()));
 });
 

@@ -9,7 +9,13 @@ public sealed partial class ApprovalStore(NexusDb db, IIdentityStore identity) :
     // No token/agent fence: a token's lifetime is deliberately not delivery authority.
     // Lock order: sorted author/request advisory keys (reviewer; also agent for release), durable
     // draft row FOR UPDATE, account FOR SHARE, sorted participant rows FOR SHARE,
-    // conversation FOR SHARE, public membership FOR SHARE. Never acquire setup,
+    // conversation FOR SHARE, public membership FOR SHARE, permission row FOR SHARE.
+    // Permission writers take agent fence -> account SHARE -> all actor/agent
+    // participants SHARE in UUID order -> policy UPDATE (including audit FK locks).
+    // Thus both paths keep participants before policy; neither adds a later
+    // incompatible participant lock. Approval never waits on the agent fence.
+    // Connector policy reads use the agent fence, NOT policy SHARE (avoids lock queue inversion).
+    // Never acquire setup,
     // public-membership, direct-pair, or integration-agent advisory locks here.
     // Direct creation also locks participants in UUID order before conversation writes.
     // SHARE row locks prevent state/authority/access changes until commit, including
@@ -57,9 +63,10 @@ public sealed partial class ApprovalStore(NexusDb db, IIdentityStore identity) :
             if (locked.DirectParticipantLowId != conversation.DirectParticipantLowId || locked.DirectParticipantHighId != conversation.DirectParticipantHighId)
                 throw new RuleViolation(409, "Destination changed. Refresh before deciding.");
             await db.Memberships.FromSqlInterpolated($"SELECT * FROM \"Memberships\" WHERE \"ConversationId\" = {draft.ConversationId} AND \"ParticipantId\" = {draft.AuthorId} FOR SHARE").AsNoTracking().ToArrayAsync();
+            var policy = (await db.AgentPermissions.FromSqlInterpolated($"SELECT * FROM \"AgentPermissions\" WHERE \"ParticipantId\" = {draft.AuthorId} FOR SHARE").AsNoTracking().ToArrayAsync()).SingleOrDefault();
             if (!participants.Any(p => p.Id == draft.AuthorId && p.Kind == "agent" && p.State == "active")
-                || !await ConversationAccess.For(db, draft.AuthorId).AnyAsync(c => c.Id == draft.ConversationId))
-                throw new RuleViolation(409, "Draft can no longer be delivered. Rejection remains available.");
+                || !await AgentAuthorization.Resources(db, draft.AuthorId, policy, AgentAuthorization.DraftPublic, AgentAuthorization.DraftDirect).AnyAsync(c => c.Id == draft.ConversationId))
+                throw new RuleViolation(409, "Draft permission or destination eligibility was revoked. Restore eligibility and draft permission, or reject this pending draft.");
         }
         var decision = draft.Resolve(user.ParticipantId, request.Outcome, request.FinalBody, request.Reason, request.ClientRequestId);
         db.ApprovalDecisions.Add(decision);

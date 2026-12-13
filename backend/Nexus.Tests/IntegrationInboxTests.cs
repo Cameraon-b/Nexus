@@ -8,11 +8,20 @@ namespace Nexus.Tests;
 
 public class IntegrationInboxTests
 {
-    internal static async Task<JsonElement> Agent(TestWorkspace w, string name = "Helper")
+    internal static async Task<JsonElement> Agent(TestWorkspace w, string name = "Helper", bool grantLegacyPermissions = true)
     {
         var response = await w.Client.PostAsJsonAsync("/api/admin/agents", new { displayName = name, tokenLabel = "Test" });
         response.EnsureSuccessStatusCode();
-        return await response.Content.ReadFromJsonAsync<JsonElement>();
+        var created = await response.Content.ReadFromJsonAsync<JsonElement>();
+        // Legacy regression fixtures opt in explicitly; production creation defaults restricted.
+        if (grantLegacyPermissions)
+        {
+            var id = created.GetProperty("agent").GetProperty("id").GetGuid();
+            var list = await w.Client.GetFromJsonAsync<JsonElement>("/api/admin/agents");
+            var version = list.EnumerateArray().Single(a => a.GetProperty("agent").GetProperty("id").GetGuid() == id).GetProperty("permissions").GetProperty("version").GetGuid();
+            (await w.Client.PostAsJsonAsync($"/api/admin/agents/{id}/permissions", new { expectedVersion = version, readPublic = true, readDirect = true, draftPublic = true, draftDirect = true })).EnsureSuccessStatusCode();
+        }
+        return created;
     }
     internal static HttpClient Bearer(TestWorkspace w, JsonElement agent)
     {

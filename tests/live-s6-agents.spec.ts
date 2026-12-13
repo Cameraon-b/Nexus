@@ -1,4 +1,5 @@
 import {test,expect} from '@playwright/test';
+import {grantLegacyAgentPermissions} from './agent-permission-fixture';
 import {spawnSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 
@@ -22,6 +23,7 @@ test('three contexts keep agent replies pending and revoke connector access imme
  await page.getByRole('button',{name:'Create',exact:true}).click();const created=await (await creation).json();
  const raw=await page.getByLabel('Integration token',{exact:true}).inputValue();const agentId=created.agent.id;
  await page.getByRole('button',{name:'Done',exact:true}).click();await page.getByRole('button',{name:'Close manage agents',exact:true}).click();
+ await grantLegacyAgentPermissions(page.request,agentId);
  const humanContext=await browser.newContext({baseURL});const connector=await playwright.request.newContext({baseURL,extraHTTPHeaders:{Authorization:`Bearer ${raw}`}});
  try{
   const human=await humanContext.newPage();await human.goto('/');await human.getByRole('tab',{name:'Create account'}).click();await human.getByLabel('Display name').fill(`Ordinary ${suffix}`);await human.getByLabel('Email').fill(`ordinary-${suffix}@example.test`);await human.getByLabel('Password',{exact:true}).fill('Disposable-human-password-2026');await human.getByRole('button',{name:'Create account',exact:true}).click();
