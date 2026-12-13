@@ -11,6 +11,12 @@ public sealed class IntegrationStore(NexusDb db)
     // Integration operations hold the agent fence through response materialization
     // and persistence. Revocation/replacement use the same fence. Draft writes may
     // next take author/request, never public-membership or direct-pair locks.
+    // Permission saves take this fence BEFORE any account/participant row locks,
+    // then account SHARE -> UUID-ordered actor/agent SHARE -> policy UPDATE/audit.
+    // Never take the fence after approval's author/request or participant locks.
+    // Read policy without a row SHARE lock:
+    // holding one through the final availability UPDATE could invert approval's
+    // participant SHARE -> policy SHARE order behind a queued policy writer.
     internal static Task AcquireAgentLock(NexusDb db, Guid participantId)
     {
         var key = "integration-agent:" + participantId.ToString("N");
@@ -45,13 +51,17 @@ public sealed class IntegrationStore(NexusDb db)
                join decision in db.ApprovalDecisions.AsNoTracking() on draft.Id equals decision.DraftId into decisions
                from decision in decisions.DefaultIfEmpty()
                orderby draft.CreatedAt, draft.Id
-               select new DraftMetadata(draft.Id, draft.ConversationId, draft.ClientRequestId, draft.SourceMessageId, draft.State, draft.CreatedAt, draft.ResolvedAt, decision == null ? null : decision.DeliveredMessageId)).ToArrayAsync());
+               select new DraftMetadata(draft.Id, draft.ClientRequestId, draft.State, draft.CreatedAt, draft.ResolvedAt, decision == null ? null : decision.DeliveredMessageId)).ToArrayAsync());
 
     public Task<DraftMetadata> Propose(string? authorization, ProposeDraftRequest request) => Authenticated(authorization, async (agent, token) =>
     {
+        var policy = await AgentAuthorization.Policy(db, agent.Id);
+        if (!await AgentAuthorization.Resources(db, agent.Id, policy, AgentAuthorization.DraftPublic, AgentAuthorization.DraftDirect).AnyAsync(c => c.Id == request.ConversationId))
+            throw new RuleViolation(403, "Draft destination unavailable.");
+        // No source lookup at all when read is disabled, for either real or invented IDs.
+        if (request.SourceMessageId is not null && !await AgentAuthorization.Resources(db, agent.Id, policy, AgentAuthorization.ReadPublic, AgentAuthorization.ReadDirect).AnyAsync(c => c.Id == request.ConversationId))
+            throw new RuleViolation(403, "Draft source unavailable.");
         var draft = MessageDraft.Propose(request.ConversationId, agent.Id, token.Id, request.Body, request.ClientRequestId, request.SourceMessageId);
-        if (!await ConversationAccess.For(db, agent.Id).AnyAsync(c => c.Id == request.ConversationId))
-            throw new RuleViolation(403, "Conversation access required.");
         if (request.SourceMessageId is { } source && !await db.Messages.AnyAsync(m => m.Id == source && m.ConversationId == request.ConversationId && m.State == "delivered"))
             throw new RuleViolation(400, "Source must be a delivered message in the target conversation.");
         var key = agent.Id.ToString("N") + request.ClientRequestId.ToString("N");
@@ -70,14 +80,16 @@ public sealed class IntegrationStore(NexusDb db)
         return DraftMetadata.From(draft);
     });
 
-    public Task<Participant> Me(string? authorization) => Authenticated(authorization, (agent, _) => Task.FromResult(agent));
+    public Task<IntegrationIdentity> Me(string? authorization) => Authenticated(authorization, (agent, _) => Task.FromResult(new IntegrationIdentity(agent.Id, agent.Name, agent.Description, agent.Kind, agent.State)));
 
     public Task<IntegrationInboxPage> Inbox(string? authorization, string? after, int? limit) => Authenticated(authorization, async (agent, _) =>
     {
         var size = limit ?? 50;
         if (size < 1 || size > 100) throw new RuleViolation(400, "Limit must be between 1 and 100.");
+        var policy = await AgentAuthorization.Policy(db, agent.Id);
+        var permitted = AgentAuthorization.Resources(db, agent.Id, policy, AgentAuthorization.ReadPublic, AgentAuthorization.ReadDirect);
         var visible = db.Messages.AsNoTracking().Where(m => m.State == "delivered" && m.AuthorId != agent.Id
-            && ConversationAccess.For(db, agent.Id).Any(c => c.Id == m.ConversationId));
+            && permitted.Any(c => c.Id == m.ConversationId));
         if (after is not null)
         {
             if (!Guid.TryParseExact(after, "N", out var handle)) throw new RuleViolation(400, "Invalid inbox cursor.");

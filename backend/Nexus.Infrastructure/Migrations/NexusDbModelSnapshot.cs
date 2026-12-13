@@ -59,6 +59,76 @@ namespace Nexus.Infrastructure.Migrations
                     b.ToTable("Accounts");
                 });
 
+            modelBuilder.Entity("Nexus.Domain.AgentPermissionChange", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ActorAccountId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ActorParticipantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("After")
+                        .IsRequired()
+                        .HasColumnType("jsonb");
+
+                    b.Property<Guid>("AgentId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Before")
+                        .IsRequired()
+                        .HasColumnType("jsonb");
+
+                    b.Property<DateTimeOffset>("CommittedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasDefaultValueSql("clock_timestamp()");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ActorAccountId");
+
+                    b.HasIndex("ActorParticipantId");
+
+                    b.HasIndex("AgentId");
+
+                    b.ToTable("AgentPermissionChanges");
+                });
+
+            modelBuilder.Entity("Nexus.Domain.AgentPermissions", b =>
+                {
+                    b.Property<Guid>("ParticipantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("DraftDirect")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("DraftPublic")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("ReadDirect")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("ReadPublic")
+                        .HasColumnType("boolean");
+
+                    b.Property<int>("SchemaVersion")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("Version")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("ParticipantId");
+
+                    b.ToTable("AgentPermissions", t =>
+                        {
+                            t.HasCheckConstraint("CK_AgentPermissions_Version", "\"SchemaVersion\" = 1 AND \"Version\" <> '00000000-0000-0000-0000-000000000000'::uuid");
+                        });
+                });
+
             modelBuilder.Entity("Nexus.Domain.ApprovalDecision", b =>
                 {
                     b.Property<Guid>("Id")
@@ -471,6 +541,36 @@ namespace Nexus.Infrastructure.Migrations
                         .WithOne()
                         .HasForeignKey("Nexus.Domain.Account", "ParticipantId")
                         .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Nexus.Domain.AgentPermissionChange", b =>
+                {
+                    b.HasOne("Nexus.Domain.Account", null)
+                        .WithMany()
+                        .HasForeignKey("ActorAccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Nexus.Domain.Participant", null)
+                        .WithMany()
+                        .HasForeignKey("ActorParticipantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Nexus.Domain.Participant", null)
+                        .WithMany()
+                        .HasForeignKey("AgentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Nexus.Domain.AgentPermissions", b =>
+                {
+                    b.HasOne("Nexus.Domain.Participant", null)
+                        .WithMany()
+                        .HasForeignKey("ParticipantId")
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
 

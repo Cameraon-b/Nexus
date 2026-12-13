@@ -1,4 +1,5 @@
 import {test,expect} from '@playwright/test';
+import {grantLegacyAgentPermissions} from './agent-permission-fixture';
 
 test('live governed human → connector → admin → human release journey',async({page,browser,baseURL,playwright})=>{
  if(process.env.NEXUS_UI_TEST!=='1'||!/^nexus_ui_test_[a-f0-9]{32}$/.test(process.env.NEXUS_UI_DATABASE??''))throw new Error('Disposable harness required');
@@ -11,6 +12,7 @@ test('live governed human → connector → admin → human release journey',asy
  await expect(page.getByRole('heading',{name:'The Common Room'})).toBeVisible();
  const csrf=(await (await page.request.get('/api/auth/csrf')).json()).token;
  const create=await page.request.post('/api/admin/agents',{headers:{'X-CSRF-TOKEN':csrf},data:{displayName:name,description:'Disposable review acceptance',tokenLabel:'Connector'}});expect(create.status()).toBe(200);const agent=await create.json();
+ await grantLegacyAgentPermissions(page.request,agent.agent.id);
  const humanContext=await browser.newContext({baseURL});let connector=await playwright.request.newContext({baseURL,extraHTTPHeaders:{Authorization:`Bearer ${agent.rawToken}`}});
  try{
   const human=await humanContext.newPage();await human.goto('/');await human.getByRole('tab',{name:'Create account'}).click();await human.getByLabel('Display name').fill(`Human ${suffix}`);await human.getByLabel('Email').fill(`review-human-${suffix}@example.test`);await human.getByLabel('Password',{exact:true}).fill('Disposable-review-human-password-2026');await human.getByRole('button',{name:'Create account',exact:true}).click();

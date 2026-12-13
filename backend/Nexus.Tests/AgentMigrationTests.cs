@@ -48,6 +48,9 @@ public class AgentMigrationTests
         var workspace = new WorkspaceStore(context);
         var agents = new AgentStore(context);
         var created = await agents.Create(new("Helper", "Migration test", "Connector"));
+        await context.AgentPermissions.Where(p => p.ParticipantId == created.Agent.Id).ExecuteUpdateAsync(s => s
+            .SetProperty(p => p.ReadPublic, true).SetProperty(p => p.ReadDirect, true)
+            .SetProperty(p => p.DraftPublic, true).SetProperty(p => p.DraftDirect, true));
         var pair = await workspace.CreateDirect(humanId, new(created.Agent.Id));
         var source = await workspace.Post(pair.Id, humanId, new("Queued", Guid.NewGuid()));
         var integrations = new IntegrationStore(context);

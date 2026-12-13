@@ -5,6 +5,8 @@ namespace Nexus.Infrastructure;
 
 public sealed class NexusDb(DbContextOptions<NexusDb> options) : DbContext(options)
 {
+    public DbSet<AgentPermissions> AgentPermissions => Set<AgentPermissions>();
+    public DbSet<AgentPermissionChange> AgentPermissionChanges => Set<AgentPermissionChange>();
     public DbSet<ConversationReadCursor> ConversationReadCursors => Set<ConversationReadCursor>();
     public DbSet<ApprovalDecision> ApprovalDecisions => Set<ApprovalDecision>();
     public DbSet<InboxCursor> InboxCursors => Set<InboxCursor>();
@@ -18,6 +20,15 @@ public sealed class NexusDb(DbContextOptions<NexusDb> options) : DbContext(optio
     public DbSet<IntegrationToken> IntegrationTokens => Set<IntegrationToken>();
     protected override void OnModelCreating(ModelBuilder b)
     {
+        b.Entity<AgentPermissions>().HasKey(p => p.ParticipantId);
+        b.Entity<AgentPermissions>().HasOne<Participant>().WithMany().HasForeignKey(p => p.ParticipantId).OnDelete(DeleteBehavior.Restrict);
+        b.Entity<AgentPermissions>().ToTable(t => t.HasCheckConstraint("CK_AgentPermissions_Version", "\"SchemaVersion\" = 1 AND \"Version\" <> '00000000-0000-0000-0000-000000000000'::uuid"));
+        b.Entity<AgentPermissionChange>().HasOne<Account>().WithMany().HasForeignKey(p => p.ActorAccountId).OnDelete(DeleteBehavior.Restrict);
+        b.Entity<AgentPermissionChange>().HasOne<Participant>().WithMany().HasForeignKey(p => p.ActorParticipantId).OnDelete(DeleteBehavior.Restrict);
+        b.Entity<AgentPermissionChange>().HasOne<Participant>().WithMany().HasForeignKey(p => p.AgentId).OnDelete(DeleteBehavior.Restrict);
+        b.Entity<AgentPermissionChange>().Property(p => p.Before).HasColumnType("jsonb");
+        b.Entity<AgentPermissionChange>().Property(p => p.After).HasColumnType("jsonb");
+        b.Entity<AgentPermissionChange>().Property(p => p.CommittedAt).HasDefaultValueSql("clock_timestamp()").ValueGeneratedOnAdd();
         b.Entity<ConversationReadCursor>().HasKey(c => new { c.ConversationId, c.ParticipantId });
         b.Entity<ConversationReadCursor>().HasOne<Membership>().WithMany().HasForeignKey(c => new { c.ConversationId, c.ParticipantId }).OnDelete(DeleteBehavior.Cascade);
         b.Entity<Message>().HasAlternateKey(m => new { m.ConversationId, m.Id });

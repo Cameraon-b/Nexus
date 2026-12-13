@@ -1,4 +1,5 @@
 import {test,expect,Page,APIRequestContext} from '@playwright/test';
+import {grantLegacyAgentPermissions} from './agent-permission-fixture';
 
 function gate(){let release!:()=>void;const promise=new Promise<void>(r=>release=r);return {promise,release};}
 async function visible(page:Page,state:'hidden'|'visible'){
@@ -21,6 +22,7 @@ test('real disposable unread delivery, visibility, confirmation and durable sess
  try{
   const human=await post(recipient.request,'/api/auth/register',{email:'unread-reader@example.test',displayName:'Unread Reader',password});
   const agent=await post(page.request,'/api/admin/agents',{displayName:'Unread Agent',tokenLabel:'Disposable connector'});
+  await grantLegacyAgentPermissions(page.request,agent.agent.id);
   connector=await playwright.request.newContext({baseURL,extraHTTPHeaders:{Authorization:`Bearer ${agent.rawToken}`}});
   const source=await post(page.request,'/api/conversations/main/messages',{body:'Source before draft',clientRequestId:crypto.randomUUID()});
   const proposal=await connector.post('/api/integrations/drafts',{data:{conversationId:'main',body:'Approved after read boundary',sourceMessageId:source.id,clientRequestId:crypto.randomUUID()}});
