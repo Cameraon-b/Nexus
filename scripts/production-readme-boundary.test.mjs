@@ -29,13 +29,14 @@ test('all authoritative Sprint-10 docs record owner acceptance and completed loc
   assert.ok(doc.includes(candidate),file);
  }
 });
-test('root README separates current Sprint-11 deployment, retained Sprint-8 rollback and accepted Round-14 operations',()=>{
+test('root README separates current Sprint-12 deployment, retained historical releases and accepted Round-14 operations',()=>{
  const doc=read('README.md');
  for(const term of ['909cadc9edf6ff8484b8859b0f17ac9b0184a1c0','9b0b61f1220a27acafd3c1e87644be82301e0b29','nexus_prod_nora','https://nexus.aether.lab','Sprint 9','Sprint 10','AETHER private-CA','HSTS for Nexus only','signed age-encrypted backups','off-host retention','disposable restore proof','six-layer monitoring','Sprint 7 schema and Review workflow exist in the real local workspace','real local agent integration exists','established reviewed workflow','disposable tests never target the real database','/demo']) assert.ok(doc.includes(term),term);
  assertAcceptedOperationalBoundary(doc);
  const plain=doc.replaceAll('`','');
- assert.match(plain,new RegExp(`Nora production now runs Sprint 11 merge commit 9b0b61f1220a27acafd3c1e87644be82301e0b29 as nexus_prod_nora`));
- assert.match(plain,new RegExp(`Sprint 8's application commit ${application} remains the retained pre-upgrade release/rollback reference`));
+ assert.match(plain,/Nora production now runs Sprint 12 application commit 9640d29d602b4ab7098b8cf4a2a0a66decdc062a as nexus_prod_nora/);
+ assert.match(plain,/Sprint 11 commit 9b0b61f1220a27acafd3c1e87644be82301e0b29 and Sprint 8 commit 909cadc9edf6ff8484b8859b0f17ac9b0184a1c0 remain historical image\/recovery identities, not safe blind retags against migration 13/);
+ assert.doesNotMatch(plain.split('## Historical Sprint 11 deployed state')[0],/Sprint 11 is deployed|Sprint 11 now runs/);
  assert.doesNotMatch(doc,/awaiting independent review|not an approved release or Nora deployment|Sprint 7 migration has not been applied|no Hermes\/OpenClaw installation|No real DNS, certificates/);
  assert.doesNotMatch(doc.match(/\*\*Still to build:\*\*[^\n]*/)?.[0]??'',/deployment on Nora/);
 });
